@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/server.js",
-    "test": "node --test dist/utils/helpers.test.js dist/services/stageBlueprint.test.js"
+    "test": "node --test dist/utils/helpers.test.js dist/services/stageBlueprint.test.js dist/db/import/parseV3Export.test.js"
   },
   "dependencies": {
     "@aivi/shared": "*",
