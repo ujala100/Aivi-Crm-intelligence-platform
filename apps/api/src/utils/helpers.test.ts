@@ -11,9 +11,11 @@ import { buildCsvRow, escapeCsvCell } from "./csvEscape.js";
 import { decryptSecret, encryptSecret } from "../services/cryptoSecrets.js";
 import { verifyWebhookSignature } from "../middleware/hmacVerifier.js";
 
-test("normalizePhone extracts 10-digit canonical number", () => {
+test("normalizePhone extracts first valid 10-digit canonical number", () => {
   assert.equal(normalizePhone("+91 98765-43210"), "9876543210");
   assert.equal(normalizePhone("09876543210"), "9876543210");
+  assert.equal(normalizePhone("6397192602, 01342-286093 / 286094 / 286095"), "6397192602");
+  assert.equal(normalizePhone("9826112632,"), "9826112632");
   assert.equal(normalizePhone("12345"), null);
   assert.equal(normalizePhone(undefined), null);
 });
