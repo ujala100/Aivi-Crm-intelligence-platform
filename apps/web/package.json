@@ -1,0 +1,11 @@
+{
+  "name": "@aivi/web",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node -e \"console.log('apps/web placeholder — Vineet to scaffold React 19 + Vite + Tailwind + shadcn/ui here')\"",
+    "build": "node -e \"console.log('apps/web placeholder build skipped')\"",
+    "typecheck": "node -e \"console.log('apps/web placeholder typecheck skipped')\""
+  }
+}

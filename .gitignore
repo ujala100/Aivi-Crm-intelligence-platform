@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+.npm/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Environment & secrets (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Logs & test artifacts
+logs/
+*.log
+coverage/
+playwright-report/
+test-results/
+
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local database / temp files
+pgdata/
+tmp/
+*.dump
+*.sql.bak

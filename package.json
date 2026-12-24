@@ -1,0 +1,23 @@
+{
+  "name": "aivi-revenue-os-v4",
+  "private": true,
+  "version": "4.0.0",
+  "description": "AIVI Revenue OS v4.0 — Dual-product B2B Sales CRM monorepo (AIVI Campus OS & HackMyWebsite.io)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@aivi/api",
+    "dev:web": "npm run dev --workspace=@aivi/web",
+    "build": "npm run build --workspace=@aivi/shared && npm run build --workspace=@aivi/api && npm run build --workspace=@aivi/web",
+    "typecheck": "npm run build --workspace=@aivi/shared && npm run typecheck --workspace=@aivi/api && npm run typecheck --workspace=@aivi/web",
+    "test": "npm run test --workspace=@aivi/shared && npm run test --workspace=@aivi/api",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down"
+  }
+}
