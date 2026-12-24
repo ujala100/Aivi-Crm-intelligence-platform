@@ -45,21 +45,26 @@ Dual-product B2B Sales CRM for **AIVI Campus OS** (`campus`) and **HackMyWebsite
    ```
    Verify: `GET http://127.0.0.1:8010/api/crm/health`
 
-## Team Ownership (Baseline — Adjustable at Kickoff)
+## Team Ownership (8 Interns — Proposed Team Plan Baseline)
 
-| Intern | Primary Area | Owned Paths |
-| :--- | :--- | :--- |
-| **Vineet** | Design System & Pipeline UI | `apps/web/src/components/layout/`, `pipeline/` |
-| **Kiran** | Auth, Security & QA | `apps/api/src/middleware/authJwt.ts`, `routes/users.ts`, `apps/web/src/components/admin/`, E2E |
-| **Adnan** | Backend Core & Database | `apps/api/src/db/`, `routes/accounts.ts`, `calls.ts`, `health.ts`, `packages/shared/` |
-| **Praveen** | Attendance Module | `apps/api/src/routes/attendance.ts`, `apps/web/src/components/attendance/` |
-| **Ujala** | Dialer Webhooks & Config | `apps/api/src/routes/webhooks.ts`, `config.ts`, `apps/web/src/components/dialer/` |
-| **Ayushi** | Analytics & Reporting | `apps/api/src/routes/analytics.ts`, `apps/web/src/components/dashboard/` |
-| **Priyanshi** | Workspace Copy & Modals | `apps/web/src/config/workspaces.ts`, `components/modals/`, `docs/` |
+| Intern | Primary Area | Owned Paths | Partner (Review/Cover) |
+| :--- | :--- | :--- | :--- |
+| **Adnan** | Backend Core, DB & CSV Import | `apps/api/src/db/`, `routes/accounts.ts`, `calls.ts`, `health.ts`, `packages/shared/` | Tamaghna |
+| **Tamaghna** | Analytics API, CSV Export, CI/Hosting & Backups *(Proposed)* | `apps/api/src/routes/analytics.ts`, CSV export, CI/deployment | Adnan |
+| **Kiran** | Auth, Security, Secrets, Role Simulator & Roster | `apps/api/src/middleware/authJwt.ts`, `rbac.ts`, `routes/users.ts` | Ujala |
+| **Ujala** | Dialer Webhooks, HMAC Seal, Config & Logs | `apps/api/src/middleware/hmacVerifier.ts`, `routes/webhooks.ts`, `config.ts`, `components/dialer/` | Kiran |
+| **Vineet** | Design System, App Shell & Pipeline UI | `apps/web/src/components/layout/`, `components/pipeline/` | Priyanshi |
+| **Priyanshi** | Modals, Workspace Copy & Playbook | `apps/web/src/config/workspaces.ts`, `components/modals/`, `docs/` | Vineet |
+| **Praveen** | Attendance Module & Admin Attendance Screen | `apps/api/src/routes/attendance.ts`, `components/attendance/`, `components/admin/` | Ayushi |
+| **Ayushi** | Full-App QA/E2E, Revenue Dashboard UI & Call Tracker | `tests/`, `apps/web/src/components/dashboard/` | Praveen |
+
+> See [`docs/AIVI Revenue OS v4.0 — Team Plan (8 Interns).md`](./docs/AIVI%20Revenue%20OS%20v4.0%20%E2%80%94%20Team%20Plan%20(8%20Interns).md) and [`docs/AIVI Revenue OS v4.0 — System Architecture (2).md`](./docs/AIVI%20Revenue%20OS%20v4.0%20%E2%80%94%20System%20Architecture%20(2).md) for open decisions (`DN-01`–`DN-14`) awaiting team/Leadership confirmation.
 
 ## Non-Negotiable Rules
 - **Firebase Auth ONLY** — zero Firestore reads/writes anywhere.
+- **Single API instance** while SSE clients/tickets live in memory.
 - **Zero autonomous outbound** email or WhatsApp dispatch.
 - **Soft delete only** on `crm_accounts` (`archived_at`); call/audit logs use `ON DELETE RESTRICT`.
+- **One call = one `crm_call_logs` row** (terminal dialer events only: `completed`, `missed`, `busy`, `failed`).
 - **Stage `0` (`Not Interested`)** excluded from Open Pipeline Revenue, Pool-to-Win, and Qualified Win Rate.
 - **Never commit `.env`, secrets, or raw Firebase JWTs in URLs.**

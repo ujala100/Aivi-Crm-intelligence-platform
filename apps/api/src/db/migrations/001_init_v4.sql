@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS crm_users (
   assigned_products TEXT[] NOT NULL DEFAULT ARRAY['campus', 'hmw'],
   territories TEXT[] NOT NULL DEFAULT '{}',
   daily_call_target INTEGER NOT NULL DEFAULT 45 CHECK (daily_call_target > 0),
+  dialer_agent_id TEXT UNIQUE, -- Links external dialer agent events to a real CRM user (nullable)
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -147,6 +148,8 @@ CREATE TRIGGER trg_crm_accounts_updated_at
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- 3. Immutable Call & Outreach Logs (ON DELETE RESTRICT preserves rep credit permanently)
+-- Rule: Insert dialer call logs ONLY on terminal events (completed, missed, busy, failed).
+--       Do NOT insert on ringing/answered so one call is never counted three times.
 CREATE TABLE IF NOT EXISTS crm_call_logs (
   id BIGSERIAL PRIMARY KEY,
   account_id BIGINT NOT NULL REFERENCES crm_accounts(account_id) ON DELETE RESTRICT,
@@ -154,8 +157,10 @@ CREATE TABLE IF NOT EXISTS crm_call_logs (
   rep_uid TEXT NOT NULL REFERENCES crm_users(uid) ON DELETE RESTRICT,
   contact_name TEXT,
   phone_dialed TEXT,
+  provider TEXT NOT NULL DEFAULT 'manual',
+  external_call_id TEXT,
   direction TEXT NOT NULL DEFAULT 'outbound' CHECK (direction IN ('outbound', 'inbound')),
-  channel TEXT NOT NULL DEFAULT 'call' CHECK (channel IN ('call', 'dm', 'email', 'meeting')),
+  channel TEXT NOT NULL DEFAULT 'call' CHECK (channel IN ('call', 'phone', 'dm', 'email', 'whatsapp', 'meeting')),
   outcome TEXT NOT NULL,
   duration_sec INTEGER NOT NULL DEFAULT 0 CHECK (duration_sec >= 0),
   recording_url TEXT,
@@ -170,8 +175,11 @@ CREATE INDEX IF NOT EXISTS idx_crm_call_logs_account
   ON crm_call_logs (account_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_crm_call_logs_rep_date
   ON crm_call_logs (rep_uid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_crm_call_logs_workspace
+  ON crm_call_logs (workspace, created_at DESC);
 
 -- 4. System & Pipeline Audit Logs (ON DELETE RESTRICT preserves full history)
+-- account_id and actor_uid are intentionally NULLABLE to support system/config/import events.
 CREATE TABLE IF NOT EXISTS crm_activity_logs (
   id BIGSERIAL PRIMARY KEY,
   account_id BIGINT REFERENCES crm_accounts(account_id) ON DELETE RESTRICT,
@@ -180,6 +188,8 @@ CREATE TABLE IF NOT EXISTS crm_activity_logs (
   action_type TEXT NOT NULL,
   from_stage SMALLINT,
   to_stage SMALLINT,
+  prev_state JSONB,
+  new_state JSONB,
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -190,11 +200,13 @@ CREATE INDEX IF NOT EXISTS idx_crm_activity_logs_created
   ON crm_activity_logs (created_at DESC);
 
 -- 5. System & Dialer Configuration
--- is_secret = TRUE rows store AES-256-GCM envelope { v, iv, tag, ct } via CONFIG_ENCRYPTION_KEY
+-- is_secret = TRUE rows store AES-256-GCM envelope { v, iv, tag, ct }
+-- encrypted via CONFIG_ENCRYPTION_KEY with config_key bound as AAD.
 CREATE TABLE IF NOT EXISTS crm_config (
   config_key TEXT PRIMARY KEY,
   config_value JSONB NOT NULL,
   is_secret BOOLEAN NOT NULL DEFAULT FALSE,
+  description TEXT,
   updated_by_uid TEXT REFERENCES crm_users(uid) ON DELETE SET NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -227,6 +239,8 @@ CREATE INDEX IF NOT EXISTS idx_crm_attendance_date
 
 -- 7. Dialer & External Webhook Logs (HMAC + Composite Idempotency)
 -- idempotency_key convention: '${provider}:${external_call_id}:${event_type}'
+-- Unverified/replayed requests MUST store idempotency_key = NULL (enforced by CHECK)
+-- so a spoofed request can NEVER block or poison a genuine webhook delivery.
 CREATE TABLE IF NOT EXISTS crm_webhook_logs (
   id BIGSERIAL PRIMARY KEY,
   provider TEXT NOT NULL,
@@ -234,15 +248,28 @@ CREATE TABLE IF NOT EXISTS crm_webhook_logs (
   external_call_id TEXT,
   idempotency_key TEXT UNIQUE,
   payload JSONB NOT NULL,
+  signature_header TEXT,
   signature_valid BOOLEAN NOT NULL DEFAULT FALSE,
   replay_check_passed BOOLEAN NOT NULL DEFAULT FALSE,
-  status TEXT NOT NULL DEFAULT 'received' CHECK (status IN ('received', 'processed', 'ignored_duplicate', 'failed')),
+  status TEXT NOT NULL DEFAULT 'received'
+    CHECK (status IN ('received', 'processed', 'needs_triage', 'ignored', 'ignored_duplicate', 'failed')),
+  needs_triage BOOLEAN NOT NULL DEFAULT FALSE,
   error_message TEXT,
   received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  processed_at TIMESTAMPTZ
+  processed_at TIMESTAMPTZ,
+  CONSTRAINT chk_webhook_key_only_when_verified
+    CHECK ((signature_valid AND replay_check_passed) OR idempotency_key IS NULL)
 );
 
 CREATE INDEX IF NOT EXISTS idx_crm_webhook_logs_received
   ON crm_webhook_logs (received_at DESC);
 CREATE INDEX IF NOT EXISTS idx_crm_webhook_logs_ext_call
   ON crm_webhook_logs (external_call_id) WHERE external_call_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_crm_webhook_logs_triage
+  ON crm_webhook_logs (needs_triage, received_at DESC) WHERE needs_triage = TRUE;
+
+-- =============================================================================
+-- Least-Privilege Production Grants (run once with DBA role after creating crm_app)
+-- =============================================================================
+-- REVOKE UPDATE, DELETE, TRUNCATE ON crm_call_logs, crm_activity_logs FROM crm_app;
+-- REVOKE DELETE, TRUNCATE ON crm_accounts FROM crm_app;

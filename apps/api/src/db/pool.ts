@@ -12,7 +12,9 @@ export function getPool(): pg.Pool {
       connectionString: env.DATABASE_URL,
       max: env.PG_POOL_MAX,
       idleTimeoutMillis: env.PG_IDLE_TIMEOUT_MS,
-      connectionTimeoutMillis: env.PG_CONNECTION_TIMEOUT_MS
+      connectionTimeoutMillis: env.PG_CONNECTION_TIMEOUT_MS,
+      // Guardrail: prevent stuck locks or runaway queries from stalling the API
+      options: "-c lock_timeout=5000 -c statement_timeout=15000"
     });
   }
   return poolInstance;

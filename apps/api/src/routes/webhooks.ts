@@ -4,9 +4,11 @@ import { webhookLimiter } from "../middleware/rateLimit.js";
 import { AppError } from "../utils/errors.js";
 
 /**
- * Owner: Ujala (Dialer Integration, Webhooks & Automation Lead)
- * Planned endpoints (see docs/04_AIVI_CRM_FRD.md §2):
- * - POST /api/crm/webhooks/dialer   (HMAC-SHA256 + ±300s replay + composite idempotency_key)
+ * Owner: Ujala (Dialer Integration, Webhooks & Automation Lead; Reviewer: Kiran)
+ * Planned endpoints (see docs/04_AIVI_CRM_FRD.md §2 & System Architecture §2.4):
+ * - POST /api/crm/webhooks/dialer   (HMAC ${timestamp}.${rawBody} + ±300s replay + NULL key if unverified)
+ *   - Insert crm_call_logs ONLY for terminal events (isTerminalDialerEvent) using crm_users.dialer_agent_id
+ *   - Use ON CONFLICT (idempotency_key) DO UPDATE SET status='received' WHERE status='failed'
  * - GET  /api/crm/webhooks/logs     (Admin)
  * - POST /api/crm/dialer/initiate   (Click-to-call adapter stub w/ tel: fallback)
  */

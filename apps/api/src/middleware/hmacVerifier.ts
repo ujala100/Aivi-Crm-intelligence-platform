@@ -7,8 +7,9 @@ export interface HmacCheckResult {
 }
 
 /**
- * Pure HMAC-SHA256 + timestamp replay-window verifier (constant-time).
- * Used by Ujala's /api/crm/webhooks/dialer route middleware.
+ * Constant-time HMAC-SHA256 + timestamp replay-window verifier.
+ * Signs `${timestamp}.${rawBody}` (DN-12) so an intercepted payload cannot be
+ * replayed with a fresh timestamp header.
  */
 export function verifyWebhookSignature(input: {
   rawBody: Buffer;
@@ -19,19 +20,32 @@ export function verifyWebhookSignature(input: {
   nowMs?: number;
 }): HmacCheckResult {
   const nowSec = Math.floor((input.nowMs ?? Date.now()) / 1000);
-  const ts = Number(input.timestampHeader);
-  if (!Number.isFinite(ts) || Math.abs(nowSec - ts) > input.replayWindowSec) {
-    return { valid: false, replayCheckPassed: false, reason: "Timestamp missing or outside replay window." };
+  const rawTs = (input.timestampHeader ?? "").trim();
+  const ts = Number(rawTs);
+  if (!rawTs || !Number.isFinite(ts) || Math.abs(nowSec - ts) > input.replayWindowSec) {
+    return {
+      valid: false,
+      replayCheckPassed: false,
+      reason: "Timestamp missing or outside replay window."
+    };
   }
 
   const providedHex = (input.signatureHeader ?? "").replace(/^sha256=/i, "").trim();
   if (!/^[0-9a-f]{64}$/i.test(providedHex)) {
-    return { valid: false, replayCheckPassed: true, reason: "Malformed or missing X-AIVI-Signature." };
+    return {
+      valid: false,
+      replayCheckPassed: true,
+      reason: "Malformed or missing X-AIVI-Signature."
+    };
   }
 
+  const signedPayload = Buffer.concat([
+    Buffer.from(`${rawTs}.`, "utf8"),
+    input.rawBody
+  ]);
   const expectedHex = crypto
     .createHmac("sha256", input.secret)
-    .update(input.rawBody)
+    .update(signedPayload)
     .digest("hex");
 
   const providedBuf = Buffer.from(providedHex, "hex");
