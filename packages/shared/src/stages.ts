@@ -173,3 +173,42 @@ export function hasVerifiedContactForClaim(input: {
     return false;
   }
 }
+
+export interface LegacyStageMapResult {
+  stage: StageCode;
+  key: StageKey;
+  needsReview: boolean;
+}
+
+/**
+ * Optional v3.0.2 CSV import stage mapper (DN-02 safe default:
+ * old "5. Warm Lead" maps to stage 1/needsReview=true for manual triage).
+ */
+export function mapLegacyStage(raw: string | null | undefined): LegacyStageMapResult {
+  const normalized = (raw ?? "").trim().toLowerCase();
+  if (!normalized || normalized.includes("start")) {
+    return { stage: 1, key: "start", needsReview: false };
+  }
+  if (normalized.includes("not interested") || normalized.startsWith("8.")) {
+    return { stage: 0, key: "not_interested", needsReview: false };
+  }
+  if (normalized.includes("follow-up") || normalized.includes("passive scan")) {
+    return { stage: 2, key: "follow_up", needsReview: false };
+  }
+  if (normalized.includes("email sent") || normalized.includes("score dm")) {
+    return { stage: 3, key: "email_sent", needsReview: false };
+  }
+  if (normalized.includes("warm lead")) {
+    return { stage: 4, key: "scheduling_demo", needsReview: true };
+  }
+  if (normalized.includes("scheduled demo")) {
+    return { stage: 5, key: "scheduled_demo", needsReview: false };
+  }
+  if (normalized.includes("mou signing") || normalized.includes("pro proposal") || normalized.includes("proposal")) {
+    return { stage: 6, key: "mou_sent", needsReview: false };
+  }
+  if (normalized.includes("closed") || normalized.includes("pilot live")) {
+    return { stage: 10, key: "final_stage", needsReview: false };
+  }
+  return { stage: 1, key: "start", needsReview: true };
+}
