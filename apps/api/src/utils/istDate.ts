@@ -17,12 +17,18 @@ export function getDateIst(date: Date = new Date()): string {
  * Attendance late-cutoff rule:
  * - sign_in_at <= 10:30:00 IST -> 'present'
  * - sign_in_at >  10:30:00 IST -> 'late'
+ * Always derive late/on-time from sign_in_at in reports so signing out
+ * (status = 'signed_out') never erases late-mark accuracy.
  */
-export function classifySignInStatus(signInAt: Date): Extract<AttendanceStatus, "present" | "late"> {
+export function isLateSignIn(signInAt: Date): boolean {
   const shifted = toIstShiftedDate(signInAt);
   const secondsSinceMidnight =
     shifted.getUTCHours() * 3600 +
     shifted.getUTCMinutes() * 60 +
     shifted.getUTCSeconds();
-  return secondsSinceMidnight <= LATE_CUTOFF_SECONDS ? "present" : "late";
+  return secondsSinceMidnight > LATE_CUTOFF_SECONDS;
+}
+
+export function classifySignInStatus(signInAt: Date): Extract<AttendanceStatus, "present" | "late"> {
+  return isLateSignIn(signInAt) ? "late" : "present";
 }

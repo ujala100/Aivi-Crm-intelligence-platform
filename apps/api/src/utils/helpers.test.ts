@@ -6,7 +6,8 @@ import {
   normalizeDomain,
   normalizePhone
 } from "./normalize.js";
-import { classifySignInStatus, getDateIst } from "./istDate.js";
+import { classifySignInStatus, getDateIst, isLateSignIn } from "./istDate.js";
+import { buildCsvRow, escapeCsvCell } from "./csvEscape.js";
 import { decryptSecret, encryptSecret } from "../services/cryptoSecrets.js";
 import { verifyWebhookSignature } from "../middleware/hmacVerifier.js";
 
@@ -34,23 +35,29 @@ test("IST attendance late cutoff classifies 10:30:00 as present and 10:30:01 as 
   const onTime = new Date("2026-12-24T10:30:00+05:30");
   const oneSecLate = new Date("2026-12-24T10:30:01+05:30");
   assert.equal(getDateIst(onTime), "2026-12-24");
+  assert.equal(isLateSignIn(onTime), false);
+  assert.equal(isLateSignIn(oneSecLate), true);
   assert.equal(classifySignInStatus(onTime), "present");
   assert.equal(classifySignInStatus(oneSecLate), "late");
 });
 
-test("AES-256-GCM encryptSecret/decryptSecret round-trips cleanly", () => {
+test("AES-256-GCM encryptSecret/decryptSecret binds ciphertext to config_key AAD", () => {
   const key = crypto.randomBytes(32).toString("base64");
-  const env = encryptSecret("whsec_super_secret_123", key);
+  const env = encryptSecret("whsec_super_secret_123", key, "dialer.hmac_secret");
   assert.notEqual(env.ct, "whsec_super_secret_123");
-  assert.equal(decryptSecret(env, key), "whsec_super_secret_123");
+  assert.equal(decryptSecret(env, key, "dialer.hmac_secret"), "whsec_super_secret_123");
+  assert.throws(() => decryptSecret(env, key, "other.config_key"));
 });
 
-test("verifyWebhookSignature validates HMAC and rejects tampered body or stale timestamp", () => {
+test("verifyWebhookSignature signs timestamp.rawBody and blocks timestamp-swap replay", () => {
   const secret = "test_hmac_secret";
   const rawBody = Buffer.from('{"event":"call.completed"}');
   const nowMs = 1_766_570_000_000;
   const ts = String(Math.floor(nowMs / 1000));
-  const sig = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
+  const sig = crypto
+    .createHmac("sha256", secret)
+    .update(Buffer.concat([Buffer.from(`${ts}.`), rawBody]))
+    .digest("hex");
 
   const ok = verifyWebhookSignature({
     rawBody,
@@ -62,6 +69,18 @@ test("verifyWebhookSignature validates HMAC and rejects tampered body or stale t
   });
   assert.equal(ok.valid, true);
   assert.equal(ok.replayCheckPassed, true);
+
+  // Replaying same signature with a slightly shifted fresh timestamp MUST fail
+  const swappedTs = verifyWebhookSignature({
+    rawBody,
+    signatureHeader: `sha256=${sig}`,
+    timestampHeader: String(Number(ts) + 10),
+    secret,
+    replayWindowSec: 300,
+    nowMs
+  });
+  assert.equal(swappedTs.valid, false);
+  assert.equal(swappedTs.replayCheckPassed, true);
 
   const stale = verifyWebhookSignature({
     rawBody,
@@ -84,4 +103,12 @@ test("verifyWebhookSignature validates HMAC and rejects tampered body or stale t
   });
   assert.equal(badSig.valid, false);
   assert.equal(badSig.replayCheckPassed, true);
+});
+
+test("escapeCsvCell neutralizes formula injection and quotes special chars", () => {
+  assert.equal(escapeCsvCell("=SUM(A1:A2)"), "'=SUM(A1:A2)");
+  assert.equal(escapeCsvCell("+919876543210"), "'+919876543210");
+  assert.equal(escapeCsvCell("@cmd"), "'@cmd");
+  assert.equal(escapeCsvCell("Alpha, \"Beta\""), "\"Alpha, \"\"Beta\"\"\"");
+  assert.equal(buildCsvRow(["IIT", "=1+1", null]), "IIT,'=1+1,");
 });

@@ -87,7 +87,7 @@ export const createCallLogSchema = z.object({
   contact_name: z.string().trim().max(160).optional(),
   phone_dialed: z.string().trim().max(24).optional(),
   direction: z.enum(["outbound", "inbound"]).default("outbound"),
-  channel: z.enum(["call", "dm", "email", "meeting"]).default("call"),
+  channel: z.enum(["call", "phone", "dm", "email", "whatsapp", "meeting"]).default("call"),
   outcome: z.string().trim().min(1).max(120),
   duration_sec: z.number().int().min(0).max(86_400).default(0),
   recording_url: z.string().trim().url().max(500).optional(),

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { STAGES, getStageKey, hasVerifiedContactForClaim } from "./stages.js";
-import { transitionStageSchema } from "./schemas.js";
+import { transitionStageSchema, createCallLogSchema } from "./schemas.js";
+import { isTerminalDialerEvent } from "./api.js";
 
 test("canonical 11 stages map cleanly from 0 to 10", () => {
   assert.equal(STAGES.length, 11);
@@ -33,4 +34,15 @@ test("transitionStageSchema enforces disqualified_reason for Stage 0", () => {
     disqualified_reason: "No Requirement"
   });
   assert.equal(valid.success, true);
+});
+
+test("call log channels accept dm/email/whatsapp/phone and only terminal dialer events count", () => {
+  for (const ch of ["call", "phone", "dm", "email", "whatsapp", "meeting"]) {
+    const res = createCallLogSchema.safeParse({ channel: ch, outcome: "connected" });
+    assert.equal(res.success, true, `channel ${ch} should be valid`);
+  }
+  assert.equal(isTerminalDialerEvent("call.completed"), true);
+  assert.equal(isTerminalDialerEvent("missed"), true);
+  assert.equal(isTerminalDialerEvent("call.ringing"), false);
+  assert.equal(isTerminalDialerEvent("call.answered"), false);
 });

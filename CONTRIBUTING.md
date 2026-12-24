@@ -9,7 +9,9 @@ main  (protected — production cutover, Founder/Leadership approval required)
 
 - Never push directly to `main`.
 - Keep PRs small and scoped to your owned module to avoid merge conflicts.
-- Every PR requires **1 peer review + 1 lead review** (UI: Vineet, DB/API: Adnan, QA/Security: Kiran).
+- Every PR requires **your partner review** (see `README.md`). Database, security, and shared-type changes also need **Adnan** or **Kiran**.
+- Only **Adnan** merges database migrations, with **Tamaghna** as cover.
+- Raise blockers the same day instead of waiting.
 
 ## Shared Contracts First
 Before changing API response shapes, stage enums, or Zod schemas, update `packages/shared/` and run:
@@ -25,5 +27,7 @@ npm run test
 - [ ] Every mutating account query uses `version = version + 1` optimistic locking and checks `archived_at IS NULL`.
 - [ ] Stage 1 claim transitions run inside `withTransaction` with `SELECT ... FOR UPDATE`.
 - [ ] No raw Firebase ID Tokens placed in URL query strings (use `fetch`-Bearer or `/api/crm/events/ticket`).
-- [ ] Secrets stored in `crm_config` use `encryptSecret` (AES-256-GCM) and are masked on `GET`.
+- [ ] Secrets stored in `crm_config` use `encryptSecret` (AES-256-GCM with `config_key` as AAD) and are masked on `GET`.
+- [ ] Webhook HMAC verifies `${timestamp}.${rawBody}` (`timingSafeEqual`), and unverified/replayed requests store `idempotency_key = NULL`.
+- [ ] CSV exports escape cells via `escapeCsvCell` (blocks spreadsheet formula injection).
 - [ ] Zero autonomous email/WhatsApp sending code.

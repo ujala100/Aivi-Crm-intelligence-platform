@@ -7,6 +7,26 @@ export type UserRole = (typeof USER_ROLES)[number];
 export const ATTENDANCE_STATUSES = ["present", "late", "signed_out", "absent"] as const;
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 
+/**
+ * Dialer webhook events that create a crm_call_logs entry (1 call = 1 row).
+ * Non-terminal events (e.g., call.ringing, call.answered) are logged in crm_webhook_logs only.
+ */
+export const DIALER_TERMINAL_EVENTS = [
+  "call.completed",
+  "call.missed",
+  "call.busy",
+  "call.failed",
+  "completed",
+  "missed",
+  "busy",
+  "failed"
+] as const;
+
+export function isTerminalDialerEvent(eventType: string): boolean {
+  const normalized = eventType.trim().toLowerCase();
+  return (DIALER_TERMINAL_EVENTS as readonly string[]).includes(normalized);
+}
+
 export interface PaginationMeta {
   page: number;
   limit: number;
