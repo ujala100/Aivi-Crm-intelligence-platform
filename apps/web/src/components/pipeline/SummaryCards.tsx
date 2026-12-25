@@ -24,9 +24,19 @@ function SummaryCard({ label, value, icon: Icon, iconClass, highlight = false }:
   return (
     <Card
       variant={highlight ? "highlight" : "default"}
-      className="flex min-h-24 flex-col justify-between gap-3 p-4 lg:min-h-31 lg:p-5"
+      className="relative flex min-h-24 flex-col justify-between gap-3 overflow-hidden p-4 lg:min-h-31 lg:p-5"
     >
-      <div className="flex items-start justify-between gap-2">
+      {highlight && (
+        <svg
+          viewBox="0 0 108 88"
+          preserveAspectRatio="none"
+          className="absolute right-0 bottom-0 h-[70%] w-2/5 fill-white/10"
+          aria-hidden
+        >
+          <path d="M0 88C38 86 54 70 64 52C76 30 90 12 108 0V88Z" />
+        </svg>
+      )}
+      <div className="relative flex items-start justify-between gap-2">
         <h2 className={cn("text-xs lg:text-sm", !highlight && "text-muted-foreground")}>{label}</h2>
         <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", iconClass)}>
           <Icon className="size-4" aria-hidden />
@@ -35,7 +45,7 @@ function SummaryCard({ label, value, icon: Icon, iconClass, highlight = false }:
       {value === undefined ? (
         <Skeleton className={cn("h-9 w-24", highlight && "bg-white/30")} />
       ) : (
-        <p className="text-xl font-semibold tabular-nums lg:text-3xl">{value}</p>
+        <p className="relative text-xl font-semibold tabular-nums lg:text-3xl">{value}</p>
       )}
     </Card>
   );
@@ -50,7 +60,7 @@ export function SummaryCards({ summary }: { summary: PipelineSummary | undefined
         label="Total leads"
         value={count(summary?.total)}
         icon={Building2Icon}
-        iconClass="bg-white text-highlight-from"
+        iconClass="bg-white text-primary"
       />
       <SummaryCard
         label="Due today & overdue"
