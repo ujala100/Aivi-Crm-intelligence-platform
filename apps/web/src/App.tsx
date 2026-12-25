@@ -1,0 +1,58 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { AppShell } from "@/components/layout/AppShell";
+import { DEFAULT_PAGE, NAV_ITEMS } from "@/components/layout/navigation";
+import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/toast";
+import { getAllowedWorkspaces } from "@/lib/access";
+import { useSignedInSession } from "@/lib/session";
+import { SessionProvider } from "@/lib/SessionProvider";
+import { UserQueryProvider } from "@/lib/UserQueryProvider";
+import { MessagePage } from "@/pages/MessagePage";
+import { PlaceholderPage } from "@/pages/PlaceholderPage";
+
+function HomeRedirect() {
+  const { user, signOut } = useSignedInSession();
+  const workspace = getAllowedWorkspaces(user)[0];
+  if (workspace) return <Navigate to={`/${workspace}/${DEFAULT_PAGE}`} replace />;
+  return (
+    <main className="grid min-h-dvh place-items-center bg-page-glow">
+      <MessagePage title="No workspace yet" message="Ask an admin to give you access to a product.">
+        <Button variant="outline" className="mt-3" onClick={() => void signOut()}>
+          Sign out
+        </Button>
+      </MessagePage>
+    </main>
+  );
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route index element={<HomeRedirect />} />
+      <Route path="/:workspace" element={<AppShell />}>
+        <Route index element={<Navigate to={DEFAULT_PAGE} replace />} />
+        {/* To add your page, put <Route path="your-id" element={<YourPage />} /> here. */}
+        {NAV_ITEMS.map((item) => (
+          <Route key={item.id} path={item.id} element={<PlaceholderPage item={item} />} />
+        ))}
+        <Route
+          path="*"
+          element={<MessagePage title="Page not found" message="Choose a page from the menu." />}
+        />
+      </Route>
+    </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <SessionProvider>
+      <UserQueryProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+        <Toaster />
+      </UserQueryProvider>
+    </SessionProvider>
+  );
+}
