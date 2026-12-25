@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/inter";
+
+/* Design tokens. See DESIGN.md before adding a new colour. */
+:root {
+  --background: #fcfbff;
+  --foreground: #1b1528;
+  --card: #ffffff;
+  --card-foreground: #1b1528;
+  --popover: #ffffff;
+  --popover-foreground: #1b1528;
+  --primary: #6f27e0;
+  --primary-hover: #5d1cc4;
+  --primary-foreground: #ffffff;
+  --secondary: #f3ecfd;
+  --secondary-foreground: #4c1d95;
+  --muted: #f5f2fa;
+  --muted-foreground: #625a75;
+  --accent: #f3ecfd;
+  --accent-foreground: #4c1d95;
+  --destructive: #c81e1e;
+  --destructive-foreground: #ffffff;
+  --border: #ebe5f4;
+  --input: #d6cce6;
+  --ring: #6f27e0;
+  --sidebar: #fdfbfe;
+  --sidebar-foreground: #453d57;
+  --nav-active: #ffedf9;
+  --nav-active-foreground: #a3127d;
+  --table-header: #f4edfd;
+  --highlight-from: #b11d8f;
+  --highlight-to: #b91497;
+  --radius: 0.625rem;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-nav-active: var(--nav-active);
+  --color-nav-active-foreground: var(--nav-active-foreground);
+  --color-table-header: var(--table-header);
+  --color-highlight-from: var(--highlight-from);
+  --color-highlight-to: var(--highlight-to);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 6px);
+
+  --spacing-sidebar: 16.5rem; /* 264px */
+  --spacing-topbar: 4.375rem; /* 70px */
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans text-sm antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* A slim scrollbar for boxes that scroll inside the page. */
+@utility scrollbar-slim {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(98 90 117 / 0.45) transparent;
+}
+
+/* The soft pink and lavender glow behind every page. */
+@utility bg-page-glow {
+  background-image:
+    radial-gradient(60rem 32rem at 100% 0%, #ffe9f8 0%, transparent 65%),
+    radial-gradient(48rem 32rem at 10% 90%, #efeaff 0%, transparent 65%);
+}

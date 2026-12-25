@@ -16,7 +16,7 @@
     "dev:web": "npm run dev --workspace=@aivi/web",
     "build": "npm run build --workspace=@aivi/shared && npm run build --workspace=@aivi/api && npm run build --workspace=@aivi/web",
     "typecheck": "npm run build --workspace=@aivi/shared && npm run typecheck --workspace=@aivi/api && npm run typecheck --workspace=@aivi/web",
-    "test": "npm run test --workspace=@aivi/shared && npm run test --workspace=@aivi/api",
+    "test": "npm run test --workspace=@aivi/shared && npm run test --workspace=@aivi/api && npm run test --workspace=@aivi/web",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down"
   }

@@ -1,25 +1,48 @@
-# `apps/web` — Frontend Workspace Placeholder
+# `apps/web`: Revenue OS frontend
 
-**Stack (from `docs/02_AIVI_CRM_Redesign_PRD.md`):**
-- React 19 + TypeScript (strict) + Vite
-- Tailwind CSS + shadcn/ui (Radix primitives) + Lucide Icons
-- TanStack Query
-- Firebase Authentication (**auth ONLY — zero Firestore imports**)
-- `@aivi/shared` workspace package for canonical 11 stages, Zod schemas, pricing slabs, and API types
+React 19, TypeScript (strict), Vite, Tailwind CSS, shadcn/ui (Radix), Lucide icons, TanStack Query and React Router. Firebase is for sign-in only: never import Firestore.
 
-**Planned Folder Structure:**
+## Run it
+
+1. From the repo root, run `npm install`.
+2. Create `apps/web/.env` containing `VITE_USE_MOCK_AUTH=true`. Git ignores this file.
+3. From the repo root, run `npm run dev:web` and open http://localhost:5173.
+4. Choose a test user. You don't need Firebase or the API.
+
+The port is fixed at 5173 because the API only accepts requests from there. The test users work only in development and are left out of production builds.
+
+## Checks
+
+Run these from the repo root:
+
+- `npm run typecheck`
+- `npm run build`
+- `npm test`
+
+## Folders
+
 ```text
 src/
 ├── components/
-│   ├── layout/      # Vineet — App shell, responsive header, workspace switcher
-│   ├── pipeline/    # Vineet — Virtualized 11-stage Kanban & Table
-│   ├── attendance/  # Praveen — Sign-In, heartbeat, Sign-Out
-│   ├── admin/       # Praveen — Admin Attendance Dashboard (+ Kiran Role Simulator/Roster)
-│   ├── dialer/      # Ujala — Webhook config UI, click-to-call stub, recording player
-│   ├── dashboard/   # Ayushi — KPI cards (no 0-flash), Conversion Velocity, Call Tracker
-│   └── modals/      # Priyanshi — Workspace-isolated Add Lead, Contacts, Log Call, Stage 0
+│   ├── ui/          # Shared components. Read DESIGN.md first
+│   ├── layout/      # Vinith: app shell, top bar, workspace switcher
+│   ├── pipeline/    # Vinith: 11-stage board and leads table
+│   ├── attendance/  # Praveen: sign-in, heartbeat, sign-out
+│   ├── admin/       # Praveen: admin attendance dashboard (+ Kiran: role simulator, roster)
+│   ├── dialer/      # Ujala: webhook settings, click-to-call, recording player
+│   ├── dashboard/   # Ayushi: KPI cards, conversion velocity, call tracker
+│   └── modals/      # Priyanshi: Add Lead, Contacts, Log Call, Stage 0
 ├── config/
-│   └── workspaces.ts  # Priyanshi — Strict campus vs hmw copy isolation
-├── contexts/          # Kiran — AuthContext.tsx; WorkspaceContext.tsx; SSEContext.tsx
-└── lib/               # apiClient.ts, sseClient.ts (fetch-Bearer or 30s ticket), queryKeys.ts
+│   └── workspaces.ts  # Priyanshi: campus and hmw wording
+├── contexts/        # Kiran: AuthContext, WorkspaceContext, SSEContext
+├── lib/             # API client, query keys, session interface, access helpers
+├── mocks/           # Temporary test users. Development only
+└── pages/           # Placeholder and message pages
 ```
+
+Some of these folders don't exist until their owner adds them.
+
+## Replacing the temporary parts
+
+- **Kiran:** replace `src/lib/SessionProvider.tsx` with a provider that supplies the `Session` value from `src/lib/session.ts`, then delete `src/mocks/`.
+- **Priyanshi:** move `src/components/layout/workspaceLabels.ts` into `src/config/workspaces.ts`.
