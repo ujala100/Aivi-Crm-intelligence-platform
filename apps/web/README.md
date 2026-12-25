@@ -25,8 +25,8 @@ Run these from the repo root:
 src/
 ├── components/
 │   ├── ui/          # Shared components. Read DESIGN.md first
-│   ├── layout/      # Vineet: app shell, top bar, workspace switcher
-│   ├── pipeline/    # Vineet: 11-stage board and leads table
+│   ├── layout/      # Vinith: app shell, top bar, workspace switcher
+│   ├── pipeline/    # Vinith: 11-stage board and leads table
 │   ├── attendance/  # Praveen: sign-in, heartbeat, sign-out
 │   ├── admin/       # Praveen: admin attendance dashboard (+ Kiran: role simulator, roster)
 │   ├── dialer/      # Ujala: webhook settings, click-to-call, recording player

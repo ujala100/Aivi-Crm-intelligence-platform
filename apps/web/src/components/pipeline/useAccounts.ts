@@ -13,7 +13,7 @@ interface AccountsData {
 /**
  * The only place the pipeline and leads screens get data from.
  *
- * TODO(Vineet): to use the real API, load `GET /accounts` here and send stage changes to
+ * TODO(Vinith): to use the real API, load `GET /accounts` here and send stage changes to
  * `POST /accounts/:id/transition`. The server decides which moves are allowed, so handle
  * its 403, 409 and 422 answers instead of repeating its rules. Then remove `isSample`.
  */
