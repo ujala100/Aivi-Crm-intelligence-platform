@@ -1,0 +1,28 @@
+.attendance-dashboard { color: #172033; }
+.attendance-dashboard__header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+.attendance-dashboard__header h1 { margin: 0; font-size: 28px; }
+.attendance-dashboard__eyebrow { margin: 0 0 5px; color: #68758b; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.attendance-dashboard__subheading { margin: 6px 0 0; color: #68758b; }
+.attendance-dashboard__export, .attendance-dashboard__filters button { border: 0; border-radius: 8px; padding: 10px 14px; background: #1f5eff; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+.attendance-dashboard__export:disabled, .attendance-dashboard__filters button:disabled { opacity: .55; cursor: wait; }
+.attendance-dashboard__filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin: 18px 0; }
+.attendance-dashboard__filters label { display: grid; gap: 5px; color: #59677e; font-size: 12px; font-weight: 600; }
+.attendance-dashboard__filters input { min-height: 38px; border: 1px solid #d5dce7; border-radius: 7px; padding: 0 9px; color: #172033; font: inherit; }
+.attendance-dashboard__metrics { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; margin: 18px 0; }
+.attendance-metric { display: grid; gap: 8px; border: 1px solid #dce3ec; border-radius: 12px; padding: 16px; background: #fff; }
+.attendance-metric span { color: #68758b; font-size: 13px; }
+.attendance-metric strong { font-size: 26px; }
+.attendance-dashboard__table-wrap { overflow-x: auto; border: 1px solid #dce3ec; border-radius: 12px; background: white; }
+.attendance-dashboard__table { width: 100%; border-collapse: collapse; text-align: left; }
+.attendance-dashboard__table th, .attendance-dashboard__table td { padding: 12px 14px; border-bottom: 1px solid #edf0f4; white-space: nowrap; }
+.attendance-dashboard__table th { color: #68758b; background: #f8f9fb; font-size: 12px; font-weight: 700; }
+.attendance-dashboard__table td:first-child { min-width: 170px; }
+.attendance-dashboard__table td small { display: block; margin-top: 3px; color: #7b8798; }
+.attendance-dashboard__status { border-radius: 999px; padding: 4px 8px; background: #edf1f6; color: #4a5568; font-size: 12px; }
+.attendance-dashboard__status--present { background: #e6f6ed; color: #176b3a; }
+.attendance-dashboard__status--late { background: #fff2d7; color: #8a5400; }
+.attendance-dashboard__status--absent { background: #fff0f0; color: #a32727; }
+.attendance-dashboard__status--signed_out { background: #e8edf8; color: #374b78; }
+.attendance-dashboard__empty { padding: 28px !important; color: #68758b; text-align: center; }
+.attendance-dashboard__error { border-radius: 8px; padding: 10px 12px; background: #fff0f0; color: #a32727; }
+@media (max-width: 700px) { .attendance-dashboard__metrics { grid-template-columns: repeat(2, minmax(110px, 1fr)); } .attendance-dashboard__header { align-items: flex-start; } }
