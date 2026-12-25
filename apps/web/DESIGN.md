@@ -32,6 +32,7 @@ The design's light magenta is hard to read on pink, so active navigation text us
 | --- | --- |
 | `Button` | Variants: `default`, `outline`, `secondary`, `ghost`, `destructive`, `link`. One `default` button per area. |
 | `Input`, `Select` | Always give them a label or `aria-label`. |
+| `Checkbox` | Selecting rows. Always give it an `aria-label` or a label. |
 | `Dialog` | Pop-up forms. Needs a `DialogTitle` and a `DialogDescription`. |
 | `Sheet` | Side drawers. Needs a `SheetTitle` and a `SheetDescription`. |
 | `DropdownMenu` | Short lists of actions. |

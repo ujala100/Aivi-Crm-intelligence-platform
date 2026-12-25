@@ -4,6 +4,8 @@ import type { Workspace } from "@aivi/shared";
 interface WorkspaceLabels {
   productName: string;
   addAccount: string;
+  /** What one lead is, as a column heading. */
+  accountNoun: string;
   uploadAgreement: string;
   /** Card button that looks up the right person to contact. */
   findContact: string;
@@ -14,12 +16,14 @@ export const WORKSPACE_LABELS: Record<Workspace, WorkspaceLabels> = {
   campus: {
     productName: "Campus OS",
     addAccount: "Add College",
+    accountNoun: "College",
     uploadAgreement: "Upload MOU",
     findContact: "Google TPO"
   },
   hmw: {
     productName: "HackMyWebsite",
     addAccount: "Add Lead",
+    accountNoun: "Company",
     uploadAgreement: "Upload Agreement",
     findContact: "Google Founder"
   }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatDate, formatInr, formatPhone, formatPlan, istDay } from "./format";
+import { formatAgo, formatDate, formatInr, formatPhone, formatPlan, istDay } from "./format";
 
 it.each([
   [0, "INR 0"],
@@ -29,4 +29,11 @@ it("takes plans from the shared price list for that workspace only", () => {
   expect(formatPlan("campus", "pro_flagship")).toBe("Pro Flagship (INR 2.50 L)");
   expect(formatPlan("hmw", "pro_flagship")).toBe("pro_flagship");
   expect(formatPlan("hmw", null)).toBe("No plan");
+});
+
+it("shortens the time since the last activity", () => {
+  const now = new Date("2026-12-26T06:00:00Z");
+  expect(formatAgo("2026-12-26T05:30:00Z", now)).toBe("Just now");
+  expect(formatAgo("2026-12-26T01:00:00Z", now)).toBe("5h ago");
+  expect(formatAgo("2026-12-23T05:00:00Z", now)).toBe("3d ago");
 });

@@ -42,9 +42,28 @@ export function formatPhone(phone: string | null): string {
   return `+${countryCode} ${local.slice(0, 2)}*** **${local.slice(-3)}`;
 }
 
+const findPlan = (workspace: Workspace, pricingSlab: string | null) =>
+  PRICING_SLABS[workspace].find((slab) => slab.key === pricingSlab);
+
 /** Plan name from the shared price list, or the saved text if the plan is no longer listed. */
+export function formatPlanName(workspace: Workspace, pricingSlab: string | null): string {
+  return findPlan(workspace, pricingSlab)?.label ?? (pricingSlab || "No plan");
+}
+
+/** Plan name with its list price. */
 export function formatPlan(workspace: Workspace, pricingSlab: string | null): string {
-  if (!pricingSlab) return "No plan";
-  const plan = PRICING_SLABS[workspace].find((slab) => slab.key === pricingSlab);
-  return plan ? `${plan.label} (${formatInr(plan.amountInr)})` : pricingSlab;
+  const plan = findPlan(workspace, pricingSlab);
+  const name = formatPlanName(workspace, pricingSlab);
+  return plan ? `${name} (${formatInr(plan.amountInr)})` : name;
+}
+
+export function formatRep(repNames: ReadonlyMap<string, string>, uid: string | null): string {
+  return uid ? (repNames.get(uid) ?? "Unknown rep") : "Unassigned";
+}
+
+/** Short time since something happened: Just now, 5h ago, 3d ago. */
+export function formatAgo(iso: string, now: Date): string {
+  const hours = Math.floor((now.getTime() - new Date(iso).getTime()) / 3_600_000);
+  if (hours < 1) return "Just now";
+  return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
 }

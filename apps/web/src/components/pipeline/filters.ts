@@ -46,6 +46,13 @@ export function isClosing(account: Account): boolean {
   return account.stage >= 6 && account.stage <= 9;
 }
 
+/** The states these leads are in, for the State filter. */
+export function getStates(accounts: Account[]): string[] {
+  return [...new Set(accounts.map((account) => account.state_region))]
+    .filter((state): state is string => Boolean(state))
+    .sort();
+}
+
 export interface BaseFilters {
   /** Only this rep's leads, or everyone's when null. */
   ownerUid: string | null;
