@@ -95,6 +95,12 @@
   }
 }
 
+/* A slim scrollbar for boxes that scroll inside the page. */
+@utility scrollbar-slim {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(98 90 117 / 0.45) transparent;
+}
+
 /* The soft pink and lavender glow behind every page. */
 @utility bg-page-glow {
   background-image:

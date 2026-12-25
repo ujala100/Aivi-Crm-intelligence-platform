@@ -38,7 +38,8 @@ The design's light magenta is hard to read on pink, so active navigation text us
 | `Table` | Scrolls sideways by itself on small screens. |
 | `Card` | `variant="highlight"` is the magenta card. Use one per screen at most. |
 | `Badge` | Variants: `neutral`, `purple`, `pink`, `blue`, `green`, `amber`, `red`. |
-| `Tabs` | The purple pill switcher. |
+| `Tabs` | The purple pill switcher, for swapping panels. |
+| `ToggleGroup` | Looks the same, for a choice that filters the page. |
 | `toast` | `import { toast } from "@/components/ui/toast"`, then `toast.success("Lead saved")`. |
 | `Skeleton` | Grey-lavender loading blocks. |
 
