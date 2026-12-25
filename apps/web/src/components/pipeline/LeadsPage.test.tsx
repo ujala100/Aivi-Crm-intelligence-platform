@@ -85,3 +85,10 @@ it("shows skeletons first, and no Campus wording in hmw", async () => {
   const wording = `${document.body.textContent} ${search.getAttribute("placeholder")}`;
   expect(wording.replace("Campus OS", "")).not.toMatch(/campus|college|universit|student|tpo|dean/i);
 });
+
+it("shortens the state but keeps the full name and place on hover", async () => {
+  await openLeads("admin");
+  const row = within(screen.getByRole("row", { name: new RegExp(CLAY_FORT) }));
+  expect(row.getByRole("rowheader")).toHaveAttribute("title", CLAY_FORT);
+  expect(row.getByText("Gwalior, MP")).toHaveAttribute("title", "Gwalior, Madhya Pradesh");
+});

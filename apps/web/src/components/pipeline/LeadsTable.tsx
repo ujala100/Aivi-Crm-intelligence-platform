@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { isOverdue } from "./filters";
-import { formatAgo, formatDate, formatInr, formatPhone, formatPlanName, formatRep } from "./format";
+import { formatAgo, formatDate, formatInr, formatPhone, formatPlanName, formatRep, formatStateCode } from "./format";
 import { STAGE_STYLES } from "./stageStyles";
 import type { Account } from "./types";
 
@@ -43,7 +43,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection }: Le
   ];
 
   return (
-    <Table aria-busy={!accounts} className="text-xs [&_td]:px-2 [&_th]:px-2">
+    <Table aria-busy={!accounts} className="text-xs [&_td]:h-[41px] [&_td]:px-2 [&_td]:py-0 [&_th]:px-2">
       <TableCaption className="sr-only">Leads</TableCaption>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
@@ -82,6 +82,8 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection }: Le
           const selected = selection?.ids.has(id) ?? false;
           const overdue = isOverdue(account, now);
           const location = [account.city, account.state_region].filter(Boolean).join(", ") || "No location";
+          const shortLocation =
+            [account.city, formatStateCode(account.state_region)].filter(Boolean).join(", ") || location;
           return (
             <TableRow key={id} data-state={selected ? "selected" : undefined}>
               {selection && (
@@ -93,18 +95,20 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection }: Le
                   />
                 </TableCell>
               )}
-              <TableHead scope="row" className="h-11 min-w-40 font-semibold whitespace-normal">
+              <TableHead scope="row" title={name} className="max-w-44 truncate font-semibold 2xl:max-w-80">
                 {name}
               </TableHead>
-              <TableCell className="min-w-24 whitespace-normal text-muted-foreground">
-                {location}
+              <TableCell title={location} className="text-muted-foreground">
+                {shortLocation}
               </TableCell>
-              <TableCell className="min-w-20 whitespace-normal">{account.primary_contact_name ?? "No contact"}</TableCell>
+              <TableCell title={account.primary_contact_name ?? undefined} className="max-w-36 truncate">
+                {account.primary_contact_name ?? "No contact"}
+              </TableCell>
               <TableCell className="text-muted-foreground tabular-nums">{formatPhone(account.primary_phone)}</TableCell>
               <TableCell>
                 <Badge variant={STAGE_STYLES[account.stage].badge}>{STAGES[account.stage]?.labels[workspace]}</Badge>
               </TableCell>
-              <TableCell className="min-w-20 whitespace-normal">{formatPlanName(workspace, account.pricing_slab)}</TableCell>
+              <TableCell>{formatPlanName(workspace, account.pricing_slab)}</TableCell>
               <TableCell className="text-right font-medium tabular-nums">
                 {formatInr(Number(account.deal_value_inr))}
               </TableCell>
