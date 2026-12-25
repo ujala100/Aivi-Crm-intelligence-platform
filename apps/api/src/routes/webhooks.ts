@@ -2,11 +2,6 @@ import { Router } from "express";
 import { dialerWebhookPayloadSchema, isTerminalDialerEvent } from "@aivi/shared";
 
 
-export function isTerminalDialerEvent(eventType: string): boolean {
-  const nonTerminal = new Set(["ringing", "answered"]);
-  return !nonTerminal.has(eventType.toLowerCase());
-}
-
 import { getEnv } from "../config/env.js";
 import { getPool, withTransaction } from "../db/pool.js";
 import { requireFirebaseAuth } from "../middleware/authJwt.js";
