@@ -5,10 +5,22 @@ interface WorkspaceLabels {
   productName: string;
   addAccount: string;
   uploadAgreement: string;
+  /** Card button that looks up the right person to contact. */
+  findContact: string;
 }
 
-/** Product wording used by the app shell. Never write Campus wording outside `campus`. */
+/** Product wording used by the app shell and lead cards. Never write Campus wording outside `campus`. */
 export const WORKSPACE_LABELS: Record<Workspace, WorkspaceLabels> = {
-  campus: { productName: "Campus OS", addAccount: "Add College", uploadAgreement: "Upload MOU" },
-  hmw: { productName: "HackMyWebsite", addAccount: "Add Lead", uploadAgreement: "Upload Agreement" }
+  campus: {
+    productName: "Campus OS",
+    addAccount: "Add College",
+    uploadAgreement: "Upload MOU",
+    findContact: "Google TPO"
+  },
+  hmw: {
+    productName: "HackMyWebsite",
+    addAccount: "Add Lead",
+    uploadAgreement: "Upload Agreement",
+    findContact: "Google Founder"
+  }
 };

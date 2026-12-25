@@ -6,3 +6,9 @@ afterEach(() => {
   cleanup();
   if (typeof sessionStorage !== "undefined") sessionStorage.clear();
 });
+
+// jsdom lacks these browser features, which Radix Select needs to open.
+if (typeof Element !== "undefined") {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.scrollIntoView ??= () => {};
+}

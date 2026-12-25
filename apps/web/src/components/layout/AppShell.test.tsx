@@ -1,47 +1,8 @@
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
-import { AppRoutes } from "@/App";
-import type { SessionUser } from "@/lib/access";
-import { SessionContext } from "@/lib/session";
-import { UserQueryProvider } from "@/lib/UserQueryProvider";
+import { describe, expect, it } from "vitest";
+import { renderApp } from "@/test/renderApp";
 import { NAV_ITEMS } from "./navigation";
-
-function renderApp(user: Partial<SessionUser>, path: string) {
-  const signOut = vi.fn(async () => {});
-  let queryClient: QueryClient | undefined;
-  function GrabClient() {
-    queryClient = useQueryClient();
-    return null;
-  }
-  render(
-    <SessionContext
-      value={{
-        status: "signed_in",
-        user: {
-          uid: "u1",
-          email: "u1@example.invalid",
-          fullName: "Test Person",
-          role: "associate",
-          assignedProducts: ["campus", "hmw"],
-          ...user
-        },
-        getAccessToken: async () => "token",
-        signOut
-      }}
-    >
-      <UserQueryProvider>
-        <GrabClient />
-        <MemoryRouter initialEntries={[path]}>
-          <AppRoutes />
-        </MemoryRouter>
-      </UserQueryProvider>
-    </SessionContext>
-  );
-  return { signOut, queryClient: queryClient! };
-}
 
 const mainNav = () => within(screen.getByRole("navigation", { name: "Main" }));
 
