@@ -12,10 +12,12 @@ import {
   applyQuickFilters,
   BOARD_STAGES,
   getOpenPipelineValue,
+  getStates,
   isDue,
   isStalled,
   sortAccounts
 } from "./filters";
+import { formatRep } from "./format";
 import { LeadCard } from "./LeadCard";
 import { PipelineFilters, type PipelineFilterValues } from "./PipelineFilters";
 import { StageColumn, stageColumnId } from "./StageColumn";
@@ -59,13 +61,7 @@ export function PipelinePage() {
     };
   }, [data, filters, user.uid]);
 
-  const states = useMemo(
-    () =>
-      [...new Set(data?.accounts.map((account) => account.state_region))]
-        .filter((state): state is string => Boolean(state))
-        .sort(),
-    [data]
-  );
+  const states = useMemo(() => getStates(data?.accounts ?? []), [data]);
 
   const repNames = useMemo(() => new Map(data?.reps.map((rep) => [rep.uid, rep.fullName])), [data]);
 
@@ -125,11 +121,7 @@ export function PipelinePage() {
                 <LeadCard
                   key={account.account_id}
                   account={account}
-                  repName={
-                    account.assigned_rep_uid
-                      ? (repNames.get(account.assigned_rep_uid) ?? "Unknown rep")
-                      : "Unassigned"
-                  }
+                  repName={formatRep(repNames, account.assigned_rep_uid)}
                   canArchive={isAdminRole(user.role)}
                   now={view!.now}
                   onStageChange={handleStageChange}
