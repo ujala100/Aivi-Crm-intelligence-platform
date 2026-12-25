@@ -1,15 +1,36 @@
+function extractSinglePhone(candidate: string): string | null {
+  const digits = candidate.replace(/\D/g, "");
+  if (digits.length === 10) return digits;
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  if (digits.length > 12 && digits.startsWith("91")) return digits.slice(2, 12);
+  return null;
+}
+
 /**
- * Normalize phone numbers to their trailing 10 digits (for India/general matching)
- * or full digit string if >10 digits and non-Indian prefix.
- * Returns null if fewer than 10 digits exist.
+ * Normalize phone numbers to a canonical 10-digit number.
+ * Multi-phone cells (e.g. "6397192602, 01342-286093 / 286094") return the FIRST
+ * valid 10-digit number rather than accidentally grabbing a trailing extension.
+ * Returns null if no valid 10+ digit number is present.
  */
 export function normalizePhone(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length < 10) return null;
-  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
-  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
-  return digits.slice(-10);
+  const parts = raw
+    .split(/[,;/|\n]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  for (const part of parts) {
+    const normalized = extractSinglePhone(part);
+    if (normalized) return normalized;
+  }
+
+  // Fallback for unusual formatting containing spaces/dashes only (e.g. "+91 808 866 0000")
+  const allDigits = raw.replace(/\D/g, "");
+  if (allDigits.length === 10) return allDigits;
+  if (allDigits.length === 12 && allDigits.startsWith("91")) return allDigits.slice(2);
+  if (allDigits.length === 11 && allDigits.startsWith("0")) return allDigits.slice(1);
+  return null;
 }
 
 /**

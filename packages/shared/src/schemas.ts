@@ -122,3 +122,28 @@ export const accountsQuerySchema = z.object({
     .enum(["last_activity_desc", "created_desc", "deal_value_desc", "next_callback_asc"])
     .default("last_activity_desc")
 });
+
+export const accountIdParamSchema = z.coerce.number().int().positive();
+
+export const bulkAssignSchema = z.object({
+  account_ids: z.array(z.number().int().positive()).min(1).max(500),
+  assigned_rep_uid: z.string().trim().min(1).max(160)
+});
+
+export const reclaimStalledSchema = z.object({
+  workspace: workspaceSchema,
+  /** Safe default per DN-10: reclaim only early outreach stages 2-4, never signed MOUs/pilots. */
+  stages: z.array(z.number().int().min(2).max(9)).min(1).default([2, 3, 4]),
+  stale_days: z.number().int().min(1).max(365).default(7),
+  skip_future_callbacks: z.boolean().default(true)
+});
+
+export const importAccountRowSchema = createAccountSchema.omit({ workspace: true }).extend({
+  legacy_stage: z.string().trim().max(120).optional(),
+  stage: stageCodeSchema.optional()
+});
+
+export const importAccountsSchema = z.object({
+  workspace: workspaceSchema,
+  rows: z.array(importAccountRowSchema).min(1).max(2000)
+});
