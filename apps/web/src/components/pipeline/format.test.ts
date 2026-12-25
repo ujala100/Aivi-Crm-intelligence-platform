@@ -1,0 +1,32 @@
+import { expect, it } from "vitest";
+import { formatDate, formatInr, formatPhone, formatPlan, istDay } from "./format";
+
+it.each([
+  [0, "INR 0"],
+  [18_000, "INR 18,000"],
+  [99_999, "INR 99,999"],
+  [249_999, "INR 2.50 L"],
+  [9_999_999, "INR 1.00 Cr"],
+  [68_200_000, "INR 6.82 Cr"]
+])("formats %d as %s", (amount, expected) => {
+  expect(formatInr(amount)).toBe(expected);
+});
+
+it("hides the middle of a phone number", () => {
+  expect(formatPhone("+91 90000 00123")).toBe("+91 90*** **123");
+  expect(formatPhone("9000000123")).toBe("+91 90*** **123");
+  expect(formatPhone("12345")).toBe("*****");
+  expect(formatPhone(null)).toBe("No phone");
+});
+
+it("uses the Indian calendar day, not the browser's", () => {
+  // 19:00 UTC is already 00:30 the next day in India.
+  expect(istDay(new Date("2026-12-25T19:00:00Z"))).toBe("2026-12-26");
+  expect(formatDate("2026-12-25T19:00:00Z")).toBe("26 Dec 2026");
+});
+
+it("takes plans from the shared price list for that workspace only", () => {
+  expect(formatPlan("campus", "pro_flagship")).toBe("Pro Flagship (INR 2.50 L)");
+  expect(formatPlan("hmw", "pro_flagship")).toBe("pro_flagship");
+  expect(formatPlan("hmw", null)).toBe("No plan");
+});

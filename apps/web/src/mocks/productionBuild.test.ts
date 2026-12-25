@@ -16,7 +16,7 @@ it("leaves the mock sign-in out of a production build, even when misconfigured",
 
   const code = output.output.map((file) => (file.type === "chunk" ? file.code : "")).join("\n");
   expect(code).toContain("Sign-in isn’t set up yet");
-  for (const marker of ["mock_admin", "mock_rep_1", "aivi.mock-user", "mock-token", "Choose a test user"]) {
+  for (const marker of ["mock_admin", "admin.mock@example.invalid", "aivi.mock-user", "mock-token", "Choose a test user"]) {
     expect(code).not.toContain(marker);
   }
 });
