@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { dialerWebhookPayloadSchema, isTerminalDialerEvent } from "@aivi/shared";
+import { standardApiLimiter } from "../middleware/rateLimit.js";
+import { requireRoles } from "../middleware/rbac.js";
 
 
 import { getEnv } from "../config/env.js";
@@ -170,6 +172,29 @@ webhooksRouter.post("/dialer", webhookLimiter, async (req, res, next) => {
   }
 });
 
-webhooksRouter.get("/logs", requireFirebaseAuth, (_req, _res, next) => {
-  next(new AppError(501, "SERVICE_UNAVAILABLE", "Webhook log listing pending implementation."));
-});
+webhooksRouter.get(
+  "/logs",
+  standardApiLimiter,
+  requireFirebaseAuth,
+  requireRoles("super_admin", "admin"),
+  async (req, res, next) => {
+    try {
+      const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
+      const pageSize = 50;
+      const triageOnly = req.query.needs_triage === "true";
+
+      const { rows } = await getPool().query(
+        `SELECT id, provider, event_type, external_call_id, payload, status,
+                needs_triage, signature_valid, error_message, received_at, processed_at
+           FROM crm_webhook_logs
+          WHERE ($1::boolean = FALSE OR needs_triage)
+          ORDER BY received_at DESC, id DESC
+          LIMIT $2 OFFSET $3`,
+        [triageOnly, pageSize, (page - 1) * pageSize]
+      );
+      sendSuccess(res, { items: rows, page, pageSize });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
