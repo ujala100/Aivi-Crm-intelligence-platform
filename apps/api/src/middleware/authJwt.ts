@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
 import type { UserRole } from "@aivi/shared";
 import { getEnv } from "../config/env.js";
 import { getPool } from "../db/pool.js";
@@ -27,66 +27,100 @@ const FIREBASE_JWKS = createRemoteJWKSet(
   new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")
 );
 
-/**
- * Verifies Firebase RS256 ID Token via jose JWKS (Auth ONLY — zero Firestore)
- * and confirms the user exists and is active in PostgreSQL crm_users.
- */
-export async function requireFirebaseAuth(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const authHeader = req.header("authorization") ?? "";
-    const match = /^Bearer\s+(.+)$/i.exec(authHeader);
-    const token = match?.[1]?.trim();
-    if (!token) {
-      throw new AppError(401, "UNAUTHORIZED", "Missing Bearer Firebase ID token.");
-    }
+interface UserRow {
+  uid: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  assigned_products: string[];
+  is_active: boolean;
+}
 
-    const env = getEnv();
-    const { payload } = await jwtVerify(token, FIREBASE_JWKS, {
-      issuer: `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,
-      audience: env.FIREBASE_PROJECT_ID
+async function findUser(uid: string): Promise<UserRow | undefined> {
+  const result = await getPool().query<UserRow>(
+    `SELECT uid, email, full_name, role, assigned_products, is_active
+     FROM crm_users
+     WHERE uid = $1`,
+    [uid]
+  );
+  return result.rows[0];
+}
+
+function invalidToken() {
+  return new AppError(401, "UNAUTHORIZED", "Invalid or expired Firebase ID token.");
+}
+
+async function verifyUid(token: string, projectId: string, keys: JWTVerifyGetKey) {
+  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) throw invalidToken();
+
+  try {
+    const { payload } = await jwtVerify(token, async (header, jws) => {
+      if (typeof header.kid !== "string" || !header.kid.trim()) throw invalidToken();
+      return keys(header, jws);
+    }, {
+      algorithms: ["RS256"],
+      issuer: `https://securetoken.google.com/${projectId}`,
+      audience: projectId,
+      requiredClaims: ["exp", "iat", "auth_time", "sub"]
     });
 
-    const uid = typeof payload.sub === "string" ? payload.sub : "";
-    if (!uid) {
+    const now = Math.floor(Date.now() / 1000);
+    const { sub, aud, iat, auth_time, exp } = payload;
+    if (aud !== projectId || !Number.isFinite(exp) ||
+        typeof iat !== "number" || iat < 0 || iat > now ||
+        typeof auth_time !== "number" || auth_time < 0 || auth_time > now) {
+      throw invalidToken();
+    }
+    if (typeof sub !== "string" || !sub.trim() || sub.length > 128 || sub.includes("\0")) {
       throw new AppError(401, "UNAUTHORIZED", "Invalid Firebase token subject.");
     }
-
-    const result = await getPool().query<{
-      uid: string;
-      email: string;
-      full_name: string;
-      role: UserRole;
-      assigned_products: string[];
-      is_active: boolean;
-    }>(
-      `SELECT uid, email, full_name, role, assigned_products, is_active
-       FROM crm_users
-       WHERE uid = $1`,
-      [uid]
-    );
-
-    const row = result.rows[0];
-    if (!row || !row.is_active) {
-      throw new AppError(403, "FORBIDDEN", "Account is missing or inactive in crm_users.");
-    }
-
-    res.locals.user = {
-      uid: row.uid,
-      email: row.email,
-      fullName: row.full_name,
-      role: row.role,
-      assignedProducts: row.assigned_products
-    };
-    next();
+    return sub;
   } catch (err) {
-    if (err instanceof AppError) {
-      next(err);
-      return;
+    if (err instanceof AppError) throw err;
+    // Only credential failures are 401s. JWKS transport and service errors must fail closed.
+    if (err instanceof errors.JWTInvalid || err instanceof errors.JWTExpired ||
+        err instanceof errors.JWTClaimValidationFailed || err instanceof errors.JWSInvalid ||
+        err instanceof errors.JWSSignatureVerificationFailed || err instanceof errors.JOSEAlgNotAllowed ||
+        err instanceof errors.JOSENotSupported || err instanceof errors.JWKSNoMatchingKey) {
+      throw invalidToken();
     }
-    next(new AppError(401, "UNAUTHORIZED", "Invalid or expired Firebase ID token."));
+    throw new AppError(503, "SERVICE_UNAVAILABLE", "Token verification unavailable.");
   }
 }
+
+export function createFirebaseAuth(
+  projectId: () => string,
+  keys: JWTVerifyGetKey,
+  lookup: typeof findUser
+) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const token = /^Bearer\s+(.+)$/i.exec(req.header("authorization") ?? "")?.[1]?.trim();
+      if (!token) throw new AppError(401, "UNAUTHORIZED", "Missing Bearer Firebase ID token.");
+
+      const uid = await verifyUid(token, projectId(), keys);
+      const row = await lookup(uid);
+      if (!row || !row.is_active) {
+        throw new AppError(403, "FORBIDDEN", "Account is missing or inactive in crm_users.");
+      }
+      res.locals.user = {
+        uid: row.uid,
+        email: row.email,
+        fullName: row.full_name,
+        role: row.role,
+        assignedProducts: row.assigned_products
+      };
+    } catch (err) {
+      next(err instanceof AppError ? err :
+        new AppError(500, "INTERNAL_ERROR", "An unexpected internal error occurred."));
+      return;
+    }
+    next();
+  };
+}
+
+export const requireFirebaseAuth = createFirebaseAuth(
+  () => getEnv().FIREBASE_PROJECT_ID,
+  FIREBASE_JWKS,
+  findUser
+);
