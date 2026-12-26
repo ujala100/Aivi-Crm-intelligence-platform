@@ -49,6 +49,46 @@ export interface LoadReport {
   withoutLegacyIdCount: number;
   insertedCount: number;
   skippedExistingCount: number;
+  callNotesInsertedCount: number;
+  activityNotesInsertedCount: number;
+}
+
+const KNOWN_V3_HEADERS = new Set<string>([
+  "Account_ID",
+  "Name",
+  "City",
+  "State",
+  "Partner",
+  "Stage",
+  "Claimed_By_Rep",
+  "Slab",
+  "Contract_Value_INR",
+  "Primary_Contact_Name",
+  "Primary_Contact_Role",
+  "Primary_Contact_Phone",
+  "Primary_Contact_Email",
+  "Total_Contacts",
+  "Latest_Call_Note",
+  "Active_Alarm",
+  "Last_Updated"
+]);
+
+/**
+ * Ensures input headers actually match a v3.0.2 export instead of silently inserting
+ * "Unnamed Account" rows from an unrelated CSV/JSON file.
+ */
+export function validateV3Headers(headers: readonly string[]): void {
+  const cleaned = headers.map((h) => h.trim()).filter(Boolean);
+  if (cleaned.length === 0) {
+    throw new Error("Input file has no column headers.");
+  }
+  const hasName = cleaned.includes("Name");
+  const recognized = cleaned.filter((h) => KNOWN_V3_HEADERS.has(h));
+  if (!hasName || recognized.length < 2) {
+    throw new Error(
+      `Invalid v3.0.2 headers. Required column 'Name' plus at least one recognized v3.0.2 column (e.g. Account_ID, Stage, Primary_Contact_Phone). Found: ${cleaned.join(", ")}`
+    );
+  }
 }
 
 export function normalizeRepMap(raw: Readonly<Record<string, unknown>>): Record<string, string> {
@@ -118,6 +158,7 @@ export function parseCsvRows(rawContent: string): V3ExportRow[] {
 
   if (rows.length === 0) return [];
   const headers = rows[0]!.map((h) => h.trim());
+  validateV3Headers(headers);
   const records: V3ExportRow[] = [];
 
   for (let r = 1; r < rows.length; r += 1) {
@@ -235,6 +276,16 @@ export function loadInputFile(filePath: string): V3ExportRow[] {
     if (!Array.isArray(parsed)) {
       throw new Error("JSON input must be an array of row objects.");
     }
+    if (parsed.length > 0) {
+      const allKeys = new Set<string>();
+      for (const item of parsed) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+          throw new Error("JSON input must contain only row objects.");
+        }
+        for (const k of Object.keys(item)) allKeys.add(k);
+      }
+      validateV3Headers([...allKeys]);
+    }
     return parsed as V3ExportRow[];
   }
   throw new Error(`Unsupported file extension '${ext}'. Use .csv or .json.`);
@@ -255,11 +306,11 @@ export function transformBatch(
     transformed,
     summary: summarizeV3Import(transformed),
     unmappedReps: collectUnmappedReps(transformed),
-    withoutLegacyIdCount: transformed.filter((r) => !r.legacyAccountId).length
+    withoutLegacyIdCount: transformed.filter((r) => !r.hadExplicitLegacyId).length
   };
 }
 
-const INSERT_WITH_LEGACY_ID_SQL = `
+const INSERT_ACCOUNT_SQL = `
   INSERT INTO crm_accounts (
     workspace, name, stage, stage_key, legacy_stage, import_batch_id,
     legacy_account_id, legacy_total_contacts, needs_review,
@@ -280,29 +331,31 @@ const INSERT_WITH_LEGACY_ID_SQL = `
   RETURNING account_id
 `;
 
-const INSERT_WITHOUT_LEGACY_ID_SQL = `
-  INSERT INTO crm_accounts (
-    workspace, name, stage, stage_key, legacy_stage, import_batch_id,
-    legacy_account_id, legacy_total_contacts, needs_review,
-    assigned_rep_uid, claimed_at, last_activity_at, next_callback_at,
-    primary_contact_name, primary_contact_role, primary_email,
-    primary_phone, phone_normalized, state_region, city,
-    pricing_slab, deal_value_inr, channel_partner, disqualified_reason
+const INSERT_LEGACY_CALL_NOTE_SQL = `
+  INSERT INTO crm_call_logs (
+    account_id, workspace, rep_uid, contact_name, phone_dialed,
+    provider, direction, channel, outcome, duration_sec,
+    notes, next_callback_at, source, idempotency_key, created_at
   ) VALUES (
-    $1, $2, $3, $4, $5, $6,
-    $7, $8, $9,
-    $10, CASE WHEN $10::text IS NOT NULL THEN COALESCE($11::timestamptz, NOW()) ELSE NULL END,
-    COALESCE($11::timestamptz, NOW()), $12::timestamptz,
-    $13, $14, $15,
-    $16, $17, $18, $19,
-    $20, $21, $22, $23
+    $1, $2, $3, $4, $5,
+    'manual', 'outbound', 'call', 'legacy_note', 0,
+    $6, $7::timestamptz, 'manual', $8, COALESCE($9::timestamptz, NOW())
   )
-  RETURNING account_id
+  ON CONFLICT (idempotency_key) DO NOTHING
+  RETURNING id
+`;
+
+const INSERT_LEGACY_ACTIVITY_NOTE_SQL = `
+  INSERT INTO crm_activity_logs (account_id, workspace, actor_uid, action_type, metadata, created_at)
+  VALUES ($1, $2, NULL, 'account.legacy_note_imported', $3::jsonb, COALESCE($4::timestamptz, NOW()))
 `;
 
 /**
  * Inserts a transformed batch inside an active PostgreSQL transaction client.
- * Verifies every referenced user UID upfront so errors fail fast with clear context.
+ * - Blocks commit if any unmapped rep names remain.
+ * - Verifies every referenced crm_users UID upfront.
+ * - Uses explicit or deterministic synthetic legacy_account_id so re-runs never duplicate.
+ * - Preserves Latest_Call_Note in crm_call_logs (or crm_activity_logs if no rep/actor UID exists).
  */
 export async function loadV3AccountsIntoPg(
   client: QueryClientLike,
@@ -316,6 +369,14 @@ export async function loadV3AccountsIntoPg(
     withoutLegacyIdCount: number;
   }
 ): Promise<LoadReport> {
+  const unmappedEntries = Object.entries(options.unmappedReps);
+  if (unmappedEntries.length > 0) {
+    const formatted = unmappedEntries.map(([name, count]) => `${name} (${count})`).join(", ");
+    throw new Error(
+      `Commit blocked: unmapped rep name(s) detected: ${formatted}. Map them in --rep-map before running --commit.`
+    );
+  }
+
   const referencedUids = new Set<string>();
   if (options.actorUid) referencedUids.add(options.actorUid);
   for (const row of options.rows) {
@@ -339,9 +400,10 @@ export async function loadV3AccountsIntoPg(
 
   let insertedCount = 0;
   let skippedExistingCount = 0;
+  let callNotesInsertedCount = 0;
+  let activityNotesInsertedCount = 0;
 
   for (const row of options.rows) {
-    const sql = row.legacyAccountId ? INSERT_WITH_LEGACY_ID_SQL : INSERT_WITHOUT_LEGACY_ID_SQL;
     const params = [
       row.workspace,
       row.name,
@@ -368,11 +430,43 @@ export async function loadV3AccountsIntoPg(
       row.disqualifiedReason
     ];
 
-    const res = await client.query<{ account_id: string }>(sql, params);
-    if (res.rows.length > 0) {
-      insertedCount += 1;
-    } else {
+    const res = await client.query<{ account_id: string }>(INSERT_ACCOUNT_SQL, params);
+    const insertedRow = res.rows[0];
+    if (!insertedRow) {
       skippedExistingCount += 1;
+      continue;
+    }
+
+    insertedCount += 1;
+
+    if (row.latestCallNote) {
+      const noteRepUid = row.assignedRepUid ?? options.actorUid;
+      if (noteRepUid) {
+        const noteRes = await client.query<{ id: string }>(INSERT_LEGACY_CALL_NOTE_SQL, [
+          insertedRow.account_id,
+          row.workspace,
+          noteRepUid,
+          row.primaryContactName,
+          row.primaryPhone,
+          row.latestCallNote,
+          row.nextCallbackAt,
+          `v3note:${row.workspace}:${row.legacyAccountId}`,
+          row.lastActivityAt
+        ]);
+        if (noteRes.rows.length > 0) callNotesInsertedCount += 1;
+      } else {
+        await client.query(INSERT_LEGACY_ACTIVITY_NOTE_SQL, [
+          insertedRow.account_id,
+          row.workspace,
+          JSON.stringify({
+            source: "v3_loader_cli",
+            importBatchId: options.batchId,
+            notes: row.latestCallNote
+          }),
+          row.lastActivityAt
+        ]);
+        activityNotesInsertedCount += 1;
+      }
     }
   }
 
@@ -388,6 +482,8 @@ export async function loadV3AccountsIntoPg(
         totalRows: options.rows.length,
         insertedCount,
         skippedExistingCount,
+        callNotesInsertedCount,
+        activityNotesInsertedCount,
         needsReviewCount: options.summary.needsReviewCount,
         withoutLegacyIdCount: options.withoutLegacyIdCount,
         warningCounts: options.summary.warningCounts,
@@ -404,7 +500,9 @@ export async function loadV3AccountsIntoPg(
     unmappedReps: { ...options.unmappedReps },
     withoutLegacyIdCount: options.withoutLegacyIdCount,
     insertedCount,
-    skippedExistingCount
+    skippedExistingCount,
+    callNotesInsertedCount,
+    activityNotesInsertedCount
   };
 }
 
@@ -450,7 +548,9 @@ async function main(): Promise<void> {
       unmappedReps: batch.unmappedReps,
       withoutLegacyIdCount: batch.withoutLegacyIdCount,
       insertedCount: 0,
-      skippedExistingCount: 0
+      skippedExistingCount: 0,
+      callNotesInsertedCount: 0,
+      activityNotesInsertedCount: 0
     };
     console.log(JSON.stringify(report, null, 2));
     console.error("\n[DRY RUN] Zero database writes performed. Re-run with --commit to load.");
