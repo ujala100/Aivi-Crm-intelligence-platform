@@ -2,7 +2,8 @@ import crypto from "node:crypto";
 import pg from "pg";
 
 const env = process.env;
-if (!env.DATABASE_URL.includes("127.0.0.1")) throw new Error("Local database only");
+if (!env.DATABASE_URL?.includes("127.0.0.1")) throw new Error("Local database only");
+if (!env.TEST_EMAIL || !env.TEST_PASSWORD) throw new Error("Set TEST_EMAIL and TEST_PASSWORD");
 const apiKey = env.FIREBASE_WEB_API_KEY || env.FIREBASE_API_KEY || env.VITE_FIREBASE_API_KEY;
 if (!apiKey) throw new Error("No Firebase web API key in .env");
 
@@ -70,5 +71,5 @@ console.log("live event received:", text.includes("call.logged"));
 
 const logs = await fetch(`${base}/webhooks/logs?needs_triage=true`, { headers: auth });
 const json = await logs.json();
-console.log("GET logs", logs.status, "items:", json.data?.items.length);
+console.log("GET logs", logs.status, "items:", json.data?.items?.length);
 stop.abort();
