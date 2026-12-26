@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/server.js",
     "import:v3": "node dist/db/import/importV3ToPg.js",
-    "test": "node --test dist/utils/helpers.test.js dist/services/stageBlueprint.test.js dist/db/import/parseV3Export.test.js dist/db/import/importV3ToPg.test.js dist/routes/analytics.test.js"
+    "test": "node --test dist/utils/helpers.test.js dist/services/stageBlueprint.test.js dist/db/import/parseV3Export.test.js dist/db/import/importV3ToPg.test.js dist/routes/analytics.test.js dist/middleware/authJwt.test.js"
   },
   "dependencies": {
     "@aivi/shared": "*",
