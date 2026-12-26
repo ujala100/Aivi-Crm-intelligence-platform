@@ -71,6 +71,26 @@ for (const [label, claims] of Object.entries(invalid)) {
   test(`401 for ${label}`, async () => failure(await run(await bearer(claims)), 401, "UNAUTHORIZED"));
 }
 
+for (const claim of ["iat", "auth_time"]) {
+  for (const offset of [0, 1, 2, 30, 31]) {
+    test(`${claim} at +${offset}s: ${offset <= 30 ? "accepted" : "401"}`, async t => {
+      t.mock.method(Date, "now", () => now * 1000);
+      const result = await run(await bearer({ [claim]: now + offset }));
+      if (offset > 30) {
+        failure(result, 401, "UNAUTHORIZED");
+      } else {
+        assert.equal(result.err, undefined);
+        assert.deepEqual(result.queries, [row.uid]);
+        assert.equal(result.user?.uid, row.uid);
+      }
+    });
+  }
+}
+
+test("clock skew does not extend expiration", async () => {
+  failure(await run(await bearer({ exp: now - 1 })), 401, "UNAUTHORIZED");
+});
+
 test("401 for incorrect signature", async () => {
   const other = await generateKeyPair("RS256");
   failure(await run(await bearer({}, "local", "RS256", other.privateKey)), 401, "UNAUTHORIZED");

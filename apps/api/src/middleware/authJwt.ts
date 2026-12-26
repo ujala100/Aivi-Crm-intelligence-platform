@@ -23,6 +23,8 @@ declare global {
   }
 }
 
+const MAX_FUTURE_SKEW_SECONDS = 30;
+
 const FIREBASE_JWKS = createRemoteJWKSet(
   new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")
 );
@@ -64,11 +66,12 @@ async function verifyUid(token: string, projectId: string, keys: JWTVerifyGetKey
       requiredClaims: ["exp", "iat", "auth_time", "sub"]
     });
 
-    const now = Math.floor(Date.now() / 1000);
+    // Keep jose's expiration and not-before checks strict.
+    const latestAllowed = Math.floor(Date.now() / 1000) + MAX_FUTURE_SKEW_SECONDS;
     const { sub, aud, iat, auth_time, exp } = payload;
     if (aud !== projectId || !Number.isFinite(exp) ||
-        typeof iat !== "number" || iat < 0 || iat > now ||
-        typeof auth_time !== "number" || auth_time < 0 || auth_time > now) {
+        typeof iat !== "number" || iat < 0 || iat > latestAllowed ||
+        typeof auth_time !== "number" || auth_time < 0 || auth_time > latestAllowed) {
       throw invalidToken();
     }
     if (typeof sub !== "string" || !sub.trim() || sub.length > 128 || sub.includes("\0")) {
