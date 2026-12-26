@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatAgo, formatDate, formatInr, formatPhone, formatPlan, istDay } from "./format";
+import { formatAgo, formatDate, formatInr, formatPhone, formatPlan, formatStateCode, istDay } from "./format";
 
 it.each([
   [0, "INR 0"],
@@ -36,4 +36,11 @@ it("shortens the time since the last activity", () => {
   expect(formatAgo("2026-12-26T05:30:00Z", now)).toBe("Just now");
   expect(formatAgo("2026-12-26T01:00:00Z", now)).toBe("5h ago");
   expect(formatAgo("2026-12-23T05:00:00Z", now)).toBe("3d ago");
+});
+
+it("shortens known states and leaves anything else as it was saved", () => {
+  expect(formatStateCode("Uttar Pradesh")).toBe("UP");
+  expect(formatStateCode(" tamil nadu ")).toBe("TN");
+  expect(formatStateCode("Nepal")).toBe("Nepal");
+  expect(formatStateCode(null)).toBeNull();
 });
