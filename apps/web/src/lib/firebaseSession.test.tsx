@@ -145,6 +145,33 @@ describe("configuration and sign-in", () => {
     expect(screen.getByText("rep associate campus")).toBeInTheDocument();
   });
 
+  it("keeps the email and clears the password after failure so the user can retry", async () => {
+    sdk.password.mockRejectedValueOnce(new Error("internal detail"));
+    mount();
+    await emit(null);
+    const email = screen.getByLabelText("Work email");
+    const password = screen.getByLabelText("Password");
+    const submit = screen.getByText("Sign in");
+    fireEvent.change(email, { target: { value: profile.email } });
+    fireEvent.change(password, { target: { value: "wrong" } });
+    fireEvent.click(submit);
+    expect(submit).toBeDisabled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t sign in. Check your email and password and try again."
+    );
+    expect(email).toHaveValue(profile.email);
+    expect(password).toHaveValue("");
+    expect(submit).toBeEnabled();
+
+    fireEvent.change(password, { target: { value: "retry" } });
+    await act(async () => { fireEvent.click(submit); });
+    expect(sdk.password).toHaveBeenLastCalledWith(sdk.auth, profile.email, "retry");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(http).not.toHaveBeenCalled();
+    await emit(identity());
+    expect(screen.getByText("rep associate campus")).toBeInTheDocument();
+  });
+
   it("uses popup login only when Google is configured", async () => {
     mount("google");
     await emit(null);

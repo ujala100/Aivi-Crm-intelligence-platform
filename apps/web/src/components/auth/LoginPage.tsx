@@ -30,7 +30,8 @@ export function LoginPage({ auth, providers, expired }: LoginProps) {
       }
       // The auth observer verifies CRM access before rendering any private content.
     } catch {
-      form?.reset();
+      const password = form?.elements.namedItem("password");
+      if (password instanceof HTMLInputElement) password.value = "";
       setError(method === "google"
         ? "Google sign-in didn’t finish. Allow pop-ups and try again."
         : "Couldn’t sign in. Check your email and password and try again.");
