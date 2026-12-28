@@ -11,6 +11,7 @@ import { SessionProvider } from "@/lib/SessionProvider";
 import { UserQueryProvider } from "@/lib/UserQueryProvider";
 import { MessagePage } from "@/pages/MessagePage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
+import { DashboardPage } from "@/components/dashboard/DashboardPage";
 
 function HomeRedirect() {
   const { user, signOut } = useSignedInSession();
@@ -36,6 +37,7 @@ export function AppRoutes() {
         {/* To add your page, put <Route path="your-id" element={<YourPage />} /> here. */}
         <Route path="leads" element={<LeadsPage />} />
         <Route path="pipeline" element={<PipelinePage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         {NAV_ITEMS.map((item) => (
           <Route key={item.id} path={item.id} element={<PlaceholderPage item={item} />} />
         ))}
