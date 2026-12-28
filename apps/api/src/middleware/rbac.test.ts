@@ -69,7 +69,7 @@ test("body, header and simulator roles cannot elevate an associate", () => {
 
 for (const role of USER_ROLES) {
   const admin = role !== "associate";
-  const actor = { ...rep, role, assignedProducts: admin ? [] : ["campus"] };
+  const actor = { ...rep, role, assignedProducts: role === "super_admin" ? [] : ["campus"] };
 
   test(`${role}: requireRoles honors exact allowlist`, () => {
     assert.equal(guard(actor, role), undefined);
@@ -79,11 +79,11 @@ for (const role of USER_ROLES) {
 
   test(`${role}: workspace and cross-workspace visibility`, () => {
     assert.equal(canAccessWorkspace(actor, "campus"), true);
-    assert.equal(canAccessWorkspace(actor, "hmw"), admin);
+    assert.equal(canAccessWorkspace(actor, "hmw"), role === "super_admin");
     assert.equal(canAccessWorkspace(actor, "unknown"), false);
-    assert.equal(canViewLead(actor, { ...pool, workspace: "hmw" }), admin);
-    assert.equal(canViewLead(actor, { ...pool, workspace: "hmw", assigned_rep_uid: rep.uid }), admin);
-    assert.equal(canClaimOpenPoolLead(actor, { ...pool, workspace: "hmw" }), admin);
+    assert.equal(canViewLead(actor, { ...pool, workspace: "hmw" }), role === "super_admin");
+    assert.equal(canViewLead(actor, { ...pool, workspace: "hmw", assigned_rep_uid: rep.uid }), role === "super_admin");
+    assert.equal(canClaimOpenPoolLead(actor, { ...pool, workspace: "hmw" }), role === "super_admin");
   });
 
   test(`${role}: own, other and unassigned leads at every stage`, () => {
@@ -156,19 +156,19 @@ const rename = { action: "update", profile: { full_name: "New Name" } } as const
 const disable = { action: "deactivate" } as const;
 
 for (const role of USER_ROLES) {
-  const actor = { ...rep, role, assignedProducts: role === "associate" ? ["campus"] : [] };
-  const global = role !== "associate";
+  const actor = { ...rep, role, assignedProducts: role === "super_admin" ? [] : ["campus"] };
+  const administrator = role !== "associate";
 
   test(`${role}: edit, log and attempt transitions across stages and workspaces`, () => {
     for (const check of leadActions) {
       for (const stage of STAGE_CODES) {
         for (const workspace of ["campus", "hmw", "unknown"]) {
-          const allowed = workspace === "campus" || (workspace === "hmw" && global);
+          const allowed = workspace === "campus" || (workspace === "hmw" && role === "super_admin");
           const lead = Object.freeze({ ...pool, workspace, stage });
           const context = `${check.name} ${workspace} stage ${stage}`;
-          assert.equal(check(actor, lead), allowed && (global || stage === 1), context);
+          assert.equal(check(actor, lead), allowed && (administrator || stage === 1), context);
           assert.equal(check(actor, { ...lead, assigned_rep_uid: actor.uid }), allowed, context);
-          assert.equal(check(actor, { ...lead, assigned_rep_uid: "other" }), allowed && global, context);
+          assert.equal(check(actor, { ...lead, assigned_rep_uid: "other" }), allowed && administrator, context);
         }
       }
     }
@@ -187,7 +187,7 @@ for (const role of USER_ROLES) {
 
   test(`${role}: target-aware create, profile update and deactivation`, () => {
     for (const row of [associateRow, adminRow, privilegedRow]) {
-      const allowed = row.role === "associate" ? global : row.role === "admin" && role === "super_admin";
+      const allowed = row.role === "associate" ? administrator : row.role === "admin" && role === "super_admin";
       const create = { action: "create", uid: row.uid, role: row.role } as const;
       assert.equal(canManageUser(actor, null, create as never), allowed);
       assert.equal(canManageUser(actor, row, create as never), false);
@@ -292,6 +292,47 @@ test("incomplete actor objects and missing sessions deny all lead and admin oper
   }
 });
 
+for (const assignedProducts of [[], ["campus"], ["hmw"], ["campus", "hmw"]]) {
+  test("admin workspace and lead access with assignments: " + JSON.stringify(assignedProducts), () => {
+    const actor = { ...admin, assignedProducts };
+    for (const workspace of ["campus", "hmw"]) {
+      const allowed = assignedProducts.includes(workspace);
+      assert.equal(canAccessWorkspace(actor, workspace), allowed);
+      for (const check of scopeChecks) assert.equal(check(actor, { ...pool, workspace }), allowed, check.name);
+    }
+  });
+}
+
+test("invalid admin assignments deny access even when a valid product matches", () => {
+  const sparse = ["campus"];
+  sparse.length = 2;
+  for (const products of [null, undefined, "campus", {}, sparse, ["campus", null], ["unknown", "hmw"]]) {
+    const actor = { ...admin, assignedProducts: products as string[] };
+    for (const workspace of ["campus", "hmw"]) {
+      assert.equal(canAccessWorkspace(actor, workspace), false);
+      for (const check of scopeChecks) assert.equal(check(actor, { ...pool, workspace }), false, check.name);
+    }
+  }
+});
+
+test("workspace authorization requires a valid UID for every role", () => {
+  for (const role of USER_ROLES) {
+    for (const uid of ["", " rep", "x".repeat(129)]) {
+      assert.equal(canAccessWorkspace({ ...rep, role, uid }, "campus"), false);
+    }
+  }
+});
+
+test("unassigned admins retain classification, attendance and user management privileges", () => {
+  assert.equal(isAdministrator(admin), true);
+  assert.equal(isAdministrator(root), true);
+  assert.equal(isAdministrator(rep), false);
+  assert.equal(canViewAttendance(admin, associateRow.uid), true);
+  assert.equal(canManageUser(admin, associateRow, rename), true);
+  assert.equal(canChangeUserRole(admin, associateRow, "admin"), false);
+  assert.equal(canPerformAdminAction(admin, "export"), true);
+});
+
 test("missing, non-array and unusable product assignments grant no associate workspace", () => {
   for (const products of [undefined, null, [], "campus", { campus: true }, [null], ["Campus"], [["campus"]]]) {
     const actor = { ...rep, assignedProducts: products as string[] };
@@ -316,16 +357,16 @@ test("mixed or sparse assignments deny associate workspace and lead access even 
   }
 });
 
-test("valid multi-product assignments work and administrators bypass only the assignment check", () => {
+test("valid multi-product assignments work and only super admins bypass only the assignment check", () => {
   for (const actor of [{ ...rep, assignedProducts: ["campus", "hmw"] },
-    { ...admin, assignedProducts: ["unknown"] }, { ...root, assignedProducts: null! }]) {
+    { ...admin, assignedProducts: ["campus", "hmw"] }, { ...root, assignedProducts: null! }]) {
     assert.equal(canAccessWorkspace(actor, "campus"), true);
     assert.equal(canAccessWorkspace(actor, "hmw"), true);
     assert.equal(canAccessWorkspace(actor, "unknown"), false);
   }
 });
 
-for (const actor of [rep, admin, root]) {
+for (const actor of [rep, { ...admin, assignedProducts: ["campus"] }, root]) {
   test(`${actor.role}: all lead operations reject invalid workspace and incomplete snapshots`, () => {
     const { assigned_rep_uid, ...missingOwner } = pool;
     const { archived_at, ...missingArchive } = pool;
@@ -343,7 +384,7 @@ for (const actor of [rep, admin, root]) {
 
   test(`${actor.role}: claim is narrower than visibility and pre-claim operations preserve the row`, () => {
     for (const workspace of ["campus", "hmw"]) {
-      const permitted = actor.role !== "associate" || workspace === "campus";
+      const permitted = actor.role === "super_admin" || workspace === "campus";
       for (const [stage, owner, visible, claim] of [
         [1, null, true, true], [1, actor.uid, true, false], [2, actor.uid, true, false],
         [1, "other", actor.role !== "associate", false], [0, null, actor.role !== "associate", false],
