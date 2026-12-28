@@ -18,7 +18,7 @@ import {
 } from "@aivi/shared";
 import { getPool, withTransaction } from "../db/pool.js";
 import { requireFirebaseAuth, type AuthenticatedUser } from "../middleware/authJwt.js";
-import { requireRoles } from "../middleware/rbac.js";
+import { canAccessWorkspace, requireRoles } from "../middleware/rbac.js";
 import { broadcastSseEvent } from "../services/sseBus.js";
 import {
   appendAssociateScope,
@@ -45,8 +45,7 @@ const SORT_SQL_ALLOWLIST = {
 } as const;
 
 function assertWorkspaceAccess(user: AuthenticatedUser, workspace: Workspace): void {
-  if (user.role === "super_admin") return;
-  if (!user.assignedProducts.includes(workspace)) {
+  if (!canAccessWorkspace(user, workspace)) {
     throw new AppError(
       403,
       "FORBIDDEN",

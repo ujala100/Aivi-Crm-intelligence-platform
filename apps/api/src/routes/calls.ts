@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { accountIdParamSchema, createCallLogSchema, type Workspace } from "@aivi/shared";
 import { getPool, withTransaction } from "../db/pool.js";
+import { canAccessWorkspace } from "../middleware/rbac.js";
 import { requireFirebaseAuth } from "../middleware/authJwt.js";
 import { broadcastSseEvent } from "../services/sseBus.js";
 import { assertCanAccessAccount } from "../services/stageBlueprint.js";
@@ -34,7 +35,7 @@ callsRouter.get("/", async (req, res, next) => {
       throw new AppError(404, "NOT_FOUND", "Account not found.");
     }
     assertCanAccessAccount(acc, user);
-    if (user.role !== "super_admin" && !user.assignedProducts.includes(acc.workspace)) {
+    if (!canAccessWorkspace(user, acc.workspace)) {
       throw new AppError(403, "FORBIDDEN", `You do not have access to the '${acc.workspace}' workspace.`);
     }
 
@@ -82,7 +83,7 @@ callsRouter.post("/", async (req, res, next) => {
         throw new AppError(404, "NOT_FOUND", "Account not found.");
       }
       assertCanAccessAccount(acc, user);
-      if (user.role !== "super_admin" && !user.assignedProducts.includes(acc.workspace)) {
+      if (!canAccessWorkspace(user, acc.workspace)) {
         throw new AppError(403, "FORBIDDEN", `You do not have access to the '${acc.workspace}' workspace.`);
       }
 

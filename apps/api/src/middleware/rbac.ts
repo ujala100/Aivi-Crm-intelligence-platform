@@ -15,7 +15,7 @@ function hasIdentity(actor: Actor): actor is AuthenticatedUser {
   return !!actor && validUid(actor.uid) && USER_ROLES.includes(actor.role);
 }
 
-// Dec 27 working interpretation: both administrators have global workspace and attendance access.
+// Administrator privileges and workspace assignments are independent.
 const adminRoles: readonly UserRole[] = ["admin", "super_admin"];
 
 export function isAdministrator(actor: Actor): boolean {
@@ -24,9 +24,10 @@ export function isAdministrator(actor: Actor): boolean {
 
 export function canAccessWorkspace(actor: Actor, workspace: string): boolean {
   if (!hasIdentity(actor) || !WORKSPACES.some(value => value === workspace)) return false;
-  if (isAdministrator(actor)) return true;
+  if (actor.role === "super_admin") return true;
+  if (actor.role !== "admin" && actor.role !== "associate") return false;
   const products = actor.assignedProducts;
-  if (actor.role !== "associate" || !Array.isArray(products)) return false;
+  if (!Array.isArray(products)) return false;
 
   // Validate every slot, including holes, before granting a matching assignment.
   let assigned = false;
