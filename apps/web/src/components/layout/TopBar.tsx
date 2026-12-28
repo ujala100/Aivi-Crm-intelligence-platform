@@ -14,6 +14,7 @@ import { getInitials } from "@/lib/initials";
 import { useSignedInSession } from "@/lib/session";
 import type { NavItem } from "./navigation";
 import { WORKSPACE_LABELS } from "./workspaceLabels";
+import { AddLeadModal } from "@/components/modals/AddLeadModal";
 
 interface TopBarProps {
   workspace: Workspace;
@@ -27,6 +28,7 @@ export function TopBar({ workspace, title, primaryAction, menuButtonRef, onOpenM
   const { user } = useSignedInSession();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const labels = WORKSPACE_LABELS[workspace];
   const action = {
     add_account: { label: labels.addAccount, icon: PlusIcon },
@@ -41,6 +43,7 @@ export function TopBar({ workspace, title, primaryAction, menuButtonRef, onOpenM
   };
 
   return (
+    <>
     <header className="flex min-h-topbar flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 md:flex-nowrap lg:px-7 lg:py-0">
       <Button
         ref={menuButtonRef}
@@ -82,7 +85,12 @@ export function TopBar({ workspace, title, primaryAction, menuButtonRef, onOpenM
           </DropdownMenuContent>
         </DropdownMenu>
         {/* TODO(Priyanshi): open the matching modal, then remove `disabled`. */}
-        <Button disabled title="Coming soon" aria-label={action.label} className="px-2.5 sm:px-4">
+        <Button
+            disabled={primaryAction !== "add_account"}
+            onClick={() => setIsAddLeadOpen(true)}
+            aria-label={action.label}
+            className="px-2.5 sm:px-4"
+>
           <action.icon />
           <span className="hidden sm:inline">{action.label}</span>
         </Button>
@@ -95,5 +103,11 @@ export function TopBar({ workspace, title, primaryAction, menuButtonRef, onOpenM
         </span>
       </div>
     </header>
+     <AddLeadModal
+      open={isAddLeadOpen}
+      onOpenChange={setIsAddLeadOpen}
+      workspace={workspace}
+    />
+  </>
   );
 }
