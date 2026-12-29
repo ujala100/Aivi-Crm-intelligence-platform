@@ -11,6 +11,15 @@ React 19, TypeScript (strict), Vite, Tailwind CSS, shadcn/ui (Radix), Lucide ico
 
 The port is fixed at 5173 because the API only accepts requests from there. The test users work only in development and are left out of production builds.
 
+## Sample mode and live mode
+
+Pipeline and Leads work in two modes:
+
+- **Sample mode:** development with `VITE_USE_MOCK_AUTH=true`. Shows invented leads and a "Sample data" badge. Changes aren't saved.
+- **Live mode:** everything else, including every production build. Uses the API at `VITE_API_BASE_URL` and needs a real sign-in. The root `.env.example` lists the settings.
+
+In live mode the server filters, sorts, counts and decides which stage changes are allowed. Search for `TODO(Vinith)` to find what is hidden until the API supports it.
+
 ## Checks
 
 Run these from the repo root:
@@ -18,6 +27,8 @@ Run these from the repo root:
 - `npm run typecheck`
 - `npm run build`
 - `npm test`
+
+Move `apps/web/.env` aside before running the tests, because some sign-in tests fail when it exists.
 
 ## Folders
 
@@ -36,7 +47,7 @@ src/
 │   └── workspaces.ts  # Priyanshi: campus and hmw wording
 ├── contexts/        # Kiran: AuthContext, WorkspaceContext, SSEContext
 ├── lib/             # API client, query keys, session interface, access helpers
-├── mocks/           # Temporary test users. Development only
+├── mocks/           # Temporary test users. Sample mode only
 └── pages/           # Placeholder and message pages
 ```
 
@@ -44,5 +55,5 @@ Some of these folders don't exist until their owner adds them.
 
 ## Replacing the temporary parts
 
-- **Kiran:** replace `src/lib/SessionProvider.tsx` with a provider that supplies the `Session` value from `src/lib/session.ts`, then delete `src/mocks/`.
+- **Kiran:** replace `src/lib/SessionProvider.tsx` with a provider that supplies the `Session` value from `src/lib/session.ts`, then delete the test users from `src/mocks/`.
 - **Priyanshi:** move `src/components/layout/workspaceLabels.ts` into `src/config/workspaces.ts`.
