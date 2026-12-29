@@ -51,7 +51,13 @@ function SummaryCard({ label, value, icon: Icon, iconClass, highlight = false }:
   );
 }
 
-export function SummaryCards({ summary }: { summary: PipelineSummary | undefined }) {
+interface SummaryCardsProps {
+  summary: PipelineSummary | undefined;
+  /** What `summary.due` counts. */
+  dueLabel?: string;
+}
+
+export function SummaryCards({ summary, dueLabel = "Due today & overdue" }: SummaryCardsProps) {
   const count = (value: number | undefined) => value?.toLocaleString("en-IN");
   return (
     <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
@@ -63,7 +69,7 @@ export function SummaryCards({ summary }: { summary: PipelineSummary | undefined
         iconClass="bg-white text-primary"
       />
       <SummaryCard
-        label="Due today & overdue"
+        label={dueLabel}
         value={count(summary?.due)}
         icon={CalendarClockIcon}
         iconClass="bg-amber-100 text-amber-800"

@@ -10,11 +10,15 @@ import { BOARD_STAGES, isOverdue } from "./filters";
 import { formatDate, formatPhone, formatPlan } from "./format";
 import type { Account } from "./types";
 
+export const stageSelectId = (accountId: string) => `stage-select-${accountId}`;
+
 interface LeadCardProps {
   account: Account;
   repName: string;
   canArchive: boolean;
   now: Date;
+  /** A stage change is waiting for the server. */
+  saving?: boolean;
   onStageChange: (account: Account, stage: StageCode) => void;
 }
 
@@ -27,7 +31,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function LeadCard({ account, repName, canArchive, now, onStageChange }: LeadCardProps) {
+export function LeadCard({ account, repName, canArchive, now, saving = false, onStageChange }: LeadCardProps) {
   const { workspace, name, next_callback_at: callbackAt } = account;
   const location = [account.city, account.state_region].filter(Boolean).join(", ");
   const overdue = isOverdue(account, now);
@@ -62,9 +66,15 @@ export function LeadCard({ account, repName, canArchive, now, onStageChange }: L
           <Field label="Stage">
             <Select
               value={String(account.stage)}
+              disabled={saving}
               onValueChange={(value) => onStageChange(account, Number(value) as StageCode)}
             >
-              <SelectTrigger size="sm" className="w-full" aria-label={`Stage of ${name}`}>
+              <SelectTrigger
+                id={stageSelectId(account.account_id)}
+                size="sm"
+                className="w-full"
+                aria-label={`Stage of ${name}`}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
