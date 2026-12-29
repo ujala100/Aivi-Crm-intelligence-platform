@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { STAGES, workspaceSchema, type Workspace } from "@aivi/shared";
 import { getPool } from "../db/pool.js";
+import { canAccessWorkspace } from "../middleware/rbac.js";
 import { requireFirebaseAuth } from "../middleware/authJwt.js";
 import { appendAssociateScope } from "../services/stageBlueprint.js";
 import { AppError, sendSuccess } from "../utils/errors.js";
@@ -97,7 +98,7 @@ analyticsRouter.get("/summary", async (req, res, next) => {
     const user = res.locals.user!;
     const workspace = workspaceSchema.parse(req.query.workspace ?? "campus");
 
-    if (user.role !== "super_admin" && !user.assignedProducts.includes(workspace)) {
+    if (!canAccessWorkspace(user, workspace)) {
       throw new AppError(
         403,
         "FORBIDDEN",
