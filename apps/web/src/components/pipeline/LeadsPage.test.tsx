@@ -1,7 +1,9 @@
 import { screen, within } from "@testing-library/react";
 import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { renderApp } from "@/test/renderApp";
+
+beforeEach(() => void vi.stubEnv("VITE_USE_MOCK_AUTH", "true"));
 
 const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
 const CLAY_FORT = "Clay Fort Institute of Technology"; // The most recently active lead, so on page 1.
