@@ -1,6 +1,7 @@
-import { clickToCall } from "@aivi/shared";
+import { clickToCall, firstPhone } from "@aivi/shared";
 import { PhoneIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 
 interface DialButtonProps {
   name: string;
@@ -8,14 +9,14 @@ interface DialButtonProps {
 }
 
 export function DialButton({ name, phone }: DialButtonProps) {
-  const callable = (phone ?? "").replace(/\D/g, "").length >= 10;
+  const callable = firstPhone(phone ?? "") !== null;
 
   async function dial() {
     try {
       const result = await clickToCall(phone ?? "");
       if (result.method === "tel") window.location.href = result.href;
     } catch {
-      window.alert("This phone number can't be dialled.");
+      toast.error("This phone number can't be dialled.");
     }
   }
 
@@ -27,7 +28,10 @@ export function DialButton({ name, phone }: DialButtonProps) {
       disabled={!callable}
       title={callable ? "Dial" : "No valid phone number"}
       aria-label={`Dial ${name}`}
-      onClick={dial}
+      onClick={(event) => {
+        event.stopPropagation();
+        void dial();
+      }}
     >
       <PhoneIcon className="size-3.5" />
     </Button>
