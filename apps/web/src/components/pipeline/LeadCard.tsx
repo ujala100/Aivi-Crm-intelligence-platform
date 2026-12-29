@@ -9,6 +9,10 @@ import { cn } from "@/lib/utils";
 import { BOARD_STAGES, isOverdue } from "./filters";
 import { formatDate, formatPhone, formatPlan } from "./format";
 import type { Account } from "./types";
+import { useState } from "react";
+import { QuickPitchModal } from "../modals/QuickPitchModal";
+import { LogCallModal } from "../modals/LogCallModal";
+import { ContactsModal } from "../modals/ContactsModal";
 
 interface LeadCardProps {
   account: Account;
@@ -32,7 +36,9 @@ export function LeadCard({ account, repName, canArchive, now, onStageChange }: L
   const location = [account.city, account.state_region].filter(Boolean).join(", ");
   const overdue = isOverdue(account, now);
   const readOnlyValue = "block rounded-md bg-muted px-3 py-1.5";
-
+  const [isQuickPitchOpen, setIsQuickPitchOpen] = useState(false);
+  const [isLogCallOpen, setIsLogCallOpen] = useState(false);
+  const [isContactsOpen, setIsContactsOpen] = useState(false);
   return (
     <li>
       <Card className="space-y-3 p-3.5 text-xs">
@@ -89,17 +95,44 @@ export function LeadCard({ account, repName, canArchive, now, onStageChange }: L
         </div>
         {/* TODO(Priyanshi, Ujala): connect these when the pop-ups and dialer are ready. */}
         <div className="grid grid-cols-2 gap-2 border-t pt-3">
-          {[WORKSPACE_LABELS[workspace].findContact, "Contacts", "Log Call", "Quick Pitch"].map((label) => (
-            <Button
-              key={label}
-              size="sm"
-              variant={label === "Log Call" ? "default" : "outline"}
-              disabled
-              title="Coming soon"
-            >
-              {label}
-            </Button>
-          ))}
+          {[
+            WORKSPACE_LABELS[workspace].findContact,
+            "Contacts",
+            "Log Call",
+            "Quick Pitch",
+          ].map((label) => {
+            const isQuickPitch = label === "Quick Pitch";
+            const isLogCall = label === "Log Call";
+            const isContacts = label === "Contacts";
+            return (
+              <Button
+                key={label}
+                size="sm"
+                variant={label === "Log Call" ? "default" : "outline"}
+                disabled={!isQuickPitch && !isLogCall && !isContacts}
+                title={
+                  isQuickPitch
+                    ? "View pitch"
+                    : isLogCall
+                      ? "Log call"
+                      : isContacts
+                        ? "Manage contacts"
+                        : "Coming soon"
+                }
+                onClick={
+                  isQuickPitch
+                    ? () => setIsQuickPitchOpen(true)
+                    : isLogCall
+                      ? () => setIsLogCallOpen(true)
+                      : isContacts
+                        ? () => setIsContactsOpen(true)
+                        : undefined
+                }
+              >
+                {label}
+              </Button>
+            );
+          })}
         </div>
         <div className="flex items-center justify-between gap-2 border-t pt-3">
           <p className={cn("tabular-nums", overdue && "font-medium text-destructive")}>
@@ -111,6 +144,24 @@ export function LeadCard({ account, repName, canArchive, now, onStageChange }: L
             {repName}
           </p>
         </div>
+
+        <QuickPitchModal
+          open={isQuickPitchOpen}
+          onOpenChange={setIsQuickPitchOpen}
+          account={account}
+        />
+        <LogCallModal
+          open={isLogCallOpen}
+          onOpenChange={setIsLogCallOpen}
+          account={account}
+        />
+        <ContactsModal
+          open={isContactsOpen}
+          onOpenChange={setIsContactsOpen}
+          accountName={account.name}
+          primaryContactName={account.primary_contact_name}
+          primaryPhone={account.primary_phone}
+        />
       </Card>
     </li>
   );
