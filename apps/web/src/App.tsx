@@ -11,7 +11,13 @@ import { SessionProvider } from "@/lib/SessionProvider";
 import { UserQueryProvider } from "@/lib/UserQueryProvider";
 import { MessagePage } from "@/pages/MessagePage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
-import { DashboardPage } from "@/components/dashboard/DashboardPage";
+import { lazy, Suspense } from "react";
+
+const DashboardPage = lazy(() =>
+  import("@/components/dashboard/DashboardPage").then((module) => ({
+    default: module.DashboardPage,
+  })),
+);
 
 function HomeRedirect() {
   const { user, signOut } = useSignedInSession();
@@ -37,7 +43,14 @@ export function AppRoutes() {
         {/* To add your page, put <Route path="your-id" element={<YourPage />} /> here. */}
         <Route path="leads" element={<LeadsPage />} />
         <Route path="pipeline" element={<PipelinePage />} />
-        <Route path="dashboard" element={<DashboardPage />} />
+        <Route
+  path="dashboard"
+  element={
+    <Suspense fallback={<p>Loading dashboard...</p>}>
+      <DashboardPage />
+    </Suspense>
+  }
+/>
         {NAV_ITEMS.map((item) => (
           <Route key={item.id} path={item.id} element={<PlaceholderPage item={item} />} />
         ))}

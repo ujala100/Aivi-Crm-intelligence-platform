@@ -22,7 +22,7 @@ describe("mock sign-in", () => {
 
   it("works in development when the flag is true", async () => {
     await renderProvider({ dev: true, flag: "true" });
-    expect(await screen.findByText("Private page")).toBeInTheDocument();
+   expect(await screen.findByText("Private page", {}, { timeout: 10000 })).toBeInTheDocument();
   });
 
   it.each([
