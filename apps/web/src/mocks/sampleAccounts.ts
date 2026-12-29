@@ -1,6 +1,6 @@
 // Invented sample data. Every organisation and person here is made up, phone numbers
 // follow the 90000 00xxx pattern of the API's dev seed, and .invalid addresses can't exist.
-// TODO(Vinith): delete once useAccounts.ts calls GET /accounts.
+// Used only in sample mode (VITE_USE_MOCK_AUTH=true in development).
 import { getStageKey, PRICING_SLABS, type StageCode, type Workspace } from "@aivi/shared";
 import type { Account, Rep } from "@/components/pipeline/types";
 import { isAdminRole, type SessionUser } from "@/lib/access";
