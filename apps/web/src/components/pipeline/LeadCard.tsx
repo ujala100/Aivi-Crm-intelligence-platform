@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { BOARD_STAGES, isOverdue } from "./filters";
 import { formatDate, formatPhone, formatPlan } from "./format";
+import { DialButton } from "./DialButton";
 import type { Account } from "./types";
 
 interface LeadCardProps {
@@ -85,7 +86,7 @@ export function LeadCard({ account, repName, canArchive, now, onStageChange }: L
         </dl>
         <div className="border-t pt-3">
           <p className="font-semibold">{account.primary_contact_name ?? "No contact"}</p>
-          <p className="text-muted-foreground tabular-nums">{formatPhone(account.primary_phone)}</p>
+          <div className="flex items-center justify-between gap-2"><p className="text-muted-foreground tabular-nums">{formatPhone(account.primary_phone)}</p><DialButton name={name} phone={account.primary_phone} /></div>
         </div>
         {/* TODO(Priyanshi, Ujala): connect these when the pop-ups and dialer are ready. */}
         <div className="grid grid-cols-2 gap-2 border-t pt-3">
