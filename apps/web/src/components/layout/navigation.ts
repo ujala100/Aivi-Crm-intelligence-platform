@@ -2,6 +2,7 @@ import type { UserRole } from "@aivi/shared";
 import {
   CalendarClockIcon,
   CalendarDaysIcon,
+  BookOpenIcon,
   ClipboardCheckIcon,
   ContactIcon,
   FileTextIcon,
@@ -36,6 +37,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "deals", label: "Deals & MOU", icon: FileTextIcon, primaryAction: "upload_agreement" },
   { id: "attendance", label: "Attendance", icon: ClipboardCheckIcon },
   { id: "teams", label: "Teams", icon: UsersIcon, adminOnly: true },
+  { id: "playbook", label: "Playbook", icon: BookOpenIcon, placement: "footer" },
   { id: "settings", label: "Settings", icon: SettingsIcon, adminOnly: true, placement: "footer" }
 ];
 
