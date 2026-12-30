@@ -18,7 +18,7 @@ export function UserCard({ onSignOut }: { onSignOut: () => void }) {
       <DropdownMenuTrigger className="flex w-full items-center gap-2.5 rounded-xl border bg-card p-2.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
         <span
           aria-hidden
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-linear-to-br from-primary to-highlight-from text-xs font-semibold text-white"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-linear-to-br from-primary to-highlight-to text-xs font-semibold text-white"
         >
           {getInitials(user.fullName)}
         </span>
