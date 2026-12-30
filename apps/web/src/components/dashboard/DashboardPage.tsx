@@ -305,7 +305,7 @@ export function DashboardPage() {
   ];
 
   return (
-    <div className="bg-background p-4 text-foreground md:p-6">
+    <div className="bg-transparent p-4 text-foreground md:p-6">
       <header className="mb-6">
         <p className="text-xs font-medium uppercase tracking-wider text-primary">
           Revenue overview
@@ -651,7 +651,7 @@ export function DashboardPage() {
         </div>
       </section>
 
-      <section className="mt-5 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm">
+      <section className="mt-5 overflow-hidden rounded-2xl border border-border/60 bg-card/60 text-card-foreground shadow-sm backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div className="flex items-center gap-3">
             <PhoneCall
@@ -707,7 +707,7 @@ export function DashboardPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[650px] text-left text-sm">
-            <thead className="bg-muted text-xs uppercase text-muted-foreground">
+            <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
               <tr>
                 {[
                   "Sales Rep",
