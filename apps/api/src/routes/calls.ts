@@ -51,8 +51,10 @@ callsRouter.post("/", async (req, res, next) => {
     const accountId = accountIdParamSchema.parse((req.params as { id?: string }).id);
     const body = createCallLogSchema.parse(req.body);
     const rawIdemKey = req.header("idempotency-key")?.trim();
-    const idempotencyKey =
-      rawIdemKey && rawIdemKey.length <= 200 ? `manual:${user.uid}:${rawIdemKey}` : null;
+    if (rawIdemKey !== undefined && (!rawIdemKey || rawIdemKey.length > 200)) {
+      throw new AppError(422, "VALIDATION_ERROR", "Invalid request key.");
+    }
+    const idempotencyKey = rawIdemKey ? `manual:${user.uid}:${rawIdemKey}` : null;
 
     const txResult = await withTransaction(async (client) => {
       // Serialize account activity updates without a shared-to-exclusive
@@ -64,17 +66,11 @@ callsRouter.post("/", async (req, res, next) => {
       if (!acc) throw new AppError(404, "NOT_FOUND", "Account not found.");
       if (!canLogCall(user, acc)) throw new AppError(403, "FORBIDDEN", "Access denied.");
 
-      // Idempotency shortcut for retried requests
-      if (idempotencyKey) {
-        const dup = await client.query(
-          `SELECT * FROM crm_call_logs WHERE idempotency_key = $1`,
-          [idempotencyKey]
-        );
-        if (dup.rows[0]) {
-          return { call: dup.rows[0], duplicate: true, workspace: acc.workspace };
-        }
-      }
-
+      const values = [
+        accountId, acc.workspace, user.uid, body.contact_name ?? null, body.phone_dialed ?? null,
+        body.direction, body.channel, body.outcome, body.duration_sec, body.recording_url ?? null,
+        body.notes ?? null, body.next_callback_at ?? null, idempotencyKey
+      ];
       const inserted = await client.query(
         `INSERT INTO crm_call_logs (
            account_id, workspace, rep_uid, contact_name, phone_dialed,
@@ -84,23 +80,27 @@ callsRouter.post("/", async (req, res, next) => {
            $1, $2, $3, $4, $5,
            'manual', $6, $7, $8, $9,
            $10, $11, $12, 'manual', $13
-         ) RETURNING *`,
-        [
-          accountId,
-          acc.workspace,
-          user.uid,
-          body.contact_name ?? null,
-          body.phone_dialed ?? null,
-          body.direction,
-          body.channel,
-          body.outcome,
-          body.duration_sec,
-          body.recording_url ?? null,
-          body.notes ?? null,
-          body.next_callback_at ?? null,
-          idempotencyKey
-        ]
+         ) ON CONFLICT (idempotency_key) DO NOTHING RETURNING *`,
+        values
       );
+      if (!inserted.rows.length) {
+        // A fresh READ COMMITTED statement sees the winner even after waiting
+        // on a concurrent unique insert. Compare timestamps in PostgreSQL.
+        const replay = await client.query(
+          `SELECT * FROM crm_call_logs WHERE idempotency_key = $13
+             AND account_id = $1 AND workspace = $2 AND rep_uid = $3
+             AND provider = 'manual' AND source = 'manual'
+             AND contact_name IS NOT DISTINCT FROM $4::text
+             AND phone_dialed IS NOT DISTINCT FROM $5::text
+             AND direction = $6 AND channel = $7 AND outcome = $8 AND duration_sec = $9
+             AND recording_url IS NOT DISTINCT FROM $10::text
+             AND notes IS NOT DISTINCT FROM $11::text
+             AND next_callback_at IS NOT DISTINCT FROM $12::timestamptz`,
+          values
+        );
+        if (!replay.rows.length) throw new AppError(409, "IDEMPOTENCY_CONFLICT", "Request key conflict.");
+        return { call: replay.rows[0], duplicate: true, workspace: acc.workspace };
+      }
 
       // Update account activity timestamp (and callback if supplied)
       await client.query(
