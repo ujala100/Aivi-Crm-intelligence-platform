@@ -27,6 +27,17 @@ export function useSampleActions(workspace: Workspace): LeadActions {
   return {
     archive: async ({ account_id: id }) => {
       change((accounts) => accounts.filter((account) => account.account_id !== id));
+    },
+    assign: async (accountIds, repUid) => {
+      const now = new Date().toISOString();
+      change((accounts) =>
+        accounts.map((account) =>
+          accountIds.includes(account.account_id)
+            ? { ...account, assigned_rep_uid: repUid, claimed_at: account.claimed_at ?? now, last_activity_at: now }
+            : account
+        )
+      );
+      return accountIds.length;
     }
   };
 }

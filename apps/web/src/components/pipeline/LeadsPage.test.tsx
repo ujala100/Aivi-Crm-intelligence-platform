@@ -40,7 +40,7 @@ it("keeps a selection across pages and clears it when a filter changes", async (
   await user.click(screen.getByRole("checkbox", { name: `Select ${CLAY_FORT}` }));
   expect(screen.getByText("1 selected")).toBeInTheDocument();
   expect(selectPage()).toBePartiallyChecked();
-  for (const name of ["Assign to rep", "Reclaim", "Export"]) {
+  for (const name of ["Reclaim", "Export"]) {
     expect(screen.getByRole("button", { name })).toBeDisabled();
   }
 
@@ -57,6 +57,21 @@ it("keeps a selection across pages and clears it when a filter changes", async (
   await user.click(screen.getByRole("option", { name: "4. Scheduling Demo" }));
   expect(bulkActions()).not.toBeInTheDocument();
   expect(screen.getByText("Showing 1–2 of 2 results")).toBeInTheDocument();
+});
+
+it("assigns sample leads to a rep from this workspace", async () => {
+  await openLeads("admin", "/hmw/leads");
+  await user.click(screen.getByRole("checkbox", { name: "Select Orbit Threads" }));
+  await user.click(screen.getByRole("button", { name: "Assign to rep" }));
+  await user.click(screen.getByRole("combobox", { name: "Rep" }));
+  // Neha Kulkarni works only in Campus, and admins can't be given leads.
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Ananya Sharma", "Rohan Kapoor"]);
+  await user.click(screen.getByRole("option", { name: "Ananya Sharma" }));
+  await user.click(screen.getByRole("button", { name: "Assign leads" }));
+
+  expect(bulkActions()).not.toBeInTheDocument();
+  const row = within(screen.getByRole("row", { name: /Orbit Threads/ }));
+  expect(row.getByText("Ananya Sharma")).toBeInTheDocument();
 });
 
 it("gives associates no row selection or bulk actions", async () => {

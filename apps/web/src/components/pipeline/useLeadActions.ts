@@ -7,12 +7,17 @@ import { isSampleMode } from "./dataMode";
 import type { Account } from "./types";
 import { useSampleActions } from "./useSampleAccounts";
 
+/** The server's limit for one assignment. A test checks it against `bulkAssignSchema`. */
+export const MAX_ASSIGN = 500;
+
 /**
  * What admins can do to leads. Each one finishes only after the affected data has been
  * fetched again, and throws if the server refuses.
  */
 export interface LeadActions {
   archive: (account: Account) => Promise<void>;
+  /** Gives the leads to one rep, all or none. Returns how many were assigned. */
+  assign: (accountIds: string[], repUid: string) => Promise<number>;
 }
 
 /** True when a lead was already archived, so the screen was out of date. */
@@ -47,6 +52,17 @@ function useLiveActions(workspace: Workspace): LeadActions {
         refresh(queryKeys.stageAccounts(uid, workspace, stage)),
         refresh(queryKeys.accountList(uid, workspace))
       ]);
+    },
+    assign: async (accountIds, repUid) => {
+      const { assignedCount } = await send(
+        api.post<{ assignedCount: number }>("/accounts/bulk-assign", {
+          // Ids arrive as text, but this endpoint wants numbers.
+          account_ids: accountIds.map(Number),
+          assigned_rep_uid: repUid
+        })
+      );
+      await refreshAll();
+      return assignedCount;
     }
   };
 }

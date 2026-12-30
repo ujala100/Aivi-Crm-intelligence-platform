@@ -19,6 +19,11 @@ export function formatInr(amount: number): string {
   return `INR ${(amount / 10_000_000).toFixed(2)} Cr`;
 }
 
+/** 1 lead, 1,200 leads. */
+export function formatLeadCount(count: number): string {
+  return `${count.toLocaleString("en-IN")} ${count === 1 ? "lead" : "leads"}`;
+}
+
 /** Dates are always shown in Indian time, wherever the browser is. */
 export function formatDate(iso: string): string {
   return dateFormat.format(new Date(iso));

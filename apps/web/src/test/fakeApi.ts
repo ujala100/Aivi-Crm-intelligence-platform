@@ -71,6 +71,11 @@ const fail = ({ status, code, message }: FakeFailure) =>
   Response.json({ ok: false, error: { code, message, requestId: "test" } }, { status });
 
 const ALREADY_ARCHIVED = { status: 404, code: "NOT_FOUND", message: "Account not found or already archived." };
+const SOME_ARCHIVED = {
+  status: 404,
+  code: "NOT_FOUND",
+  message: "One or more accounts were not found or are archived."
+};
 
 export const TEAM: TeamMember[] = [
   { uid: "a1", fullName: "Alok Verma", role: "admin", assignedProducts: ["campus"] },
@@ -132,6 +137,13 @@ export function startFakeApi(accounts: Account[]) {
     }
     if (method === "GET" && path === "/users") {
       return ok({ users: TEAM.filter((member) => member.assignedProducts.includes(query.workspace as Workspace)) });
+    }
+    if (method === "POST" && path === "/accounts/bulk-assign") {
+      const { account_ids, assigned_rep_uid } = body as { account_ids: number[]; assigned_rep_uid: string };
+      const isChosen = (row: Account) => account_ids.includes(Number(row.account_id));
+      if (api.accounts.filter(isChosen).length !== account_ids.length) return fail(SOME_ARCHIVED);
+      api.accounts = api.accounts.map((row) => (isChosen(row) ? { ...row, assigned_rep_uid } : row));
+      return ok({ assignedCount: account_ids.length, assignedRepUid: assigned_rep_uid });
     }
     const archivedId = /^\/accounts\/(\d+)$/.exec(path)?.[1];
     if (method === "DELETE" && archivedId) {

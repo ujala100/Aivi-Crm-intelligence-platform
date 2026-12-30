@@ -7,7 +7,8 @@ import { Card } from "@/components/ui/card";
 import { isAdminRole } from "@/lib/access";
 import { useSignedInSession } from "@/lib/session";
 import { ArchiveDialog } from "./ArchiveDialog";
-import { focusSoon, SELECT_PAGE_ID } from "./focus";
+import { AssignDialog } from "./AssignDialog";
+import { ASSIGN_BUTTON_ID, focusSoon, SELECT_PAGE_ID } from "./focus";
 import { NO_LEAD_FILTERS, type LeadFilterValues } from "./leadFilters";
 import { LeadsFilters } from "./LeadsFilters";
 import { LeadsTable } from "./LeadsTable";
@@ -32,6 +33,7 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
   const { user } = useSignedInSession();
   const [filters, setFilters] = useState<LeadFilterValues>({ ...NO_LEAD_FILTERS, search: initialSearch });
   const [page, setPage] = useState(1);
+  const [assigning, setAssigning] = useState(false);
   const [archiving, setArchiving] = useState<Account | null>(null);
   const [selectedIds, setSelectedIds] = useState(NONE);
   const { repNames, reps } = useTeam(workspace);
@@ -70,8 +72,8 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
 
   const clearSelection = () => {
     setSelectedIds(NONE);
-    // This button disappears, so keep keyboard users at the table.
-    focusSoon(SELECT_PAGE_ID);
+    // The bulk actions disappear, so keep keyboard users at the table.
+    focusSoon(SELECT_PAGE_ID, "main");
   };
 
   return (
@@ -95,9 +97,12 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
           <p role="status" className="mr-1 text-xs font-semibold tabular-nums">
             {selectedIds.size} selected
           </p>
-          {/* TODO(Vinith): connect to POST /accounts/bulk-assign, POST /accounts/reclaim and the CSV export. */}
-          {["Assign to rep", "Reclaim", "Export"].map((label, index) => (
-            <Button key={label} size="sm" variant={index === 0 ? "default" : "outline"} disabled title="Coming soon">
+          <Button id={ASSIGN_BUTTON_ID} size="sm" onClick={() => setAssigning(true)}>
+            Assign to rep
+          </Button>
+          {/* TODO(Vinith): connect to POST /accounts/reclaim and the CSV export. */}
+          {["Reclaim", "Export"].map((label) => (
+            <Button key={label} size="sm" variant="outline" disabled title="Coming soon">
               {label}
             </Button>
           ))}
@@ -128,6 +133,20 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
             <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
           )}
         </Card>
+      )}
+      {assigning && (
+        <AssignDialog
+          workspace={workspace}
+          accountIds={[...selectedIds]}
+          onDone={() => {
+            setAssigning(false);
+            clearSelection();
+          }}
+          onCancel={() => {
+            setAssigning(false);
+            focusSoon(ASSIGN_BUTTON_ID);
+          }}
+        />
       )}
       {archiving && (
         <ArchiveDialog
