@@ -64,7 +64,7 @@ export function AppShell() {
       >
         Skip to content
       </a>
-      <div className="flex min-h-dvh bg-sidebar">
+      <div className="app-shell-ambient relative isolate flex min-h-dvh bg-sidebar">
         <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 lg:block">
           <Sidebar {...sidebarProps} />
         </aside>
@@ -83,7 +83,7 @@ export function AppShell() {
             <Sidebar {...sidebarProps} onNavigate={() => setMenuOpen(false)} />
           </SheetContent>
         </Sheet>
-        <div className="flex min-w-0 flex-1 flex-col bg-background bg-page-glow shadow-sm lg:rounded-l-2xl lg:border-l">
+        <div className="flex min-w-0 flex-1 flex-col bg-page-glow shadow-sm lg:rounded-l-2xl lg:border-l">
           <TopBar
             workspace={workspace}
             title={title}

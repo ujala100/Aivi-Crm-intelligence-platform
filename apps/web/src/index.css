@@ -4,34 +4,34 @@
 
 /* Design tokens. See DESIGN.md before adding a new colour. */
 :root {
-  --background: #fcfbff;
-  --foreground: #1b1528;
-  --card: #ffffff;
-  --card-foreground: #1b1528;
-  --popover: #ffffff;
-  --popover-foreground: #1b1528;
-  --primary: #6f27e0;
-  --primary-hover: #5d1cc4;
+  --background: #eef2f9;
+  --foreground: #0f172a;
+  --card: rgba(255, 255, 255, 0.44);
+  --card-foreground: #0f172a;
+  --popover: rgba(255, 255, 255, 0.62);
+  --popover-foreground: #0f172a;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
   --primary-foreground: #ffffff;
-  --secondary: #f3ecfd;
-  --secondary-foreground: #4c1d95;
-  --muted: #f5f2fa;
-  --muted-foreground: #625a75;
-  --accent: #f3ecfd;
-  --accent-foreground: #4c1d95;
-  --destructive: #c81e1e;
+  --secondary: rgba(37, 99, 235, 0.1);
+  --secondary-foreground: #1d4ed8;
+  --muted: rgba(37, 99, 235, 0.05);
+  --muted-foreground: #4b5d76;
+  --accent: rgba(37, 99, 235, 0.1);
+  --accent-foreground: #1d4ed8;
+  --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #ebe5f4;
-  --input: #d6cce6;
-  --ring: #6f27e0;
-  --sidebar: #fdfbfe;
-  --sidebar-foreground: #453d57;
-  --nav-active: #ffedf9;
-  --nav-active-foreground: #a3127d;
-  --table-header: #f4edfd;
-  --highlight-from: #c51771;
-  --highlight-to: #ac1b9f;
-  --radius: 0.625rem;
+  --border: rgba(15, 23, 42, 0.075);
+  --input: rgba(15, 23, 42, 0.11);
+  --ring: #2563eb;
+  --sidebar: #f3f6fd;
+  --sidebar-foreground: #33415c;
+  --nav-active: #ffffff;
+  --nav-active-foreground: #2563eb;
+  --table-header: #e4ebf9;
+  --highlight-from: #2563eb;
+  --highlight-to: #4f7df3;
+  --radius: 16px;
 }
 
 @theme inline {
@@ -101,9 +101,37 @@
   scrollbar-color: rgb(98 90 117 / 0.45) transparent;
 }
 
-/* The soft pink and lavender glow behind every page. */
+/* A quiet blue glass ribbon behind the workspace shell. */
+.app-shell-ambient::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 auto auto;
+  width: min(72vw, 68rem);
+  height: min(75vh, 48rem);
+  content: "";
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 72% 14%, rgb(37 99 235 / 0.19), transparent 38%),
+    radial-gradient(ellipse at 88% 32%, rgb(79 125 243 / 0.12), transparent 42%),
+    linear-gradient(148deg, transparent 38%, rgb(255 255 255 / 0.28) 48%, transparent 57%);
+  filter: blur(10px);
+  opacity: 0.85;
+}
+
+.app-shell-ambient > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell-ambient::before {
+    filter: none;
+  }
+}
+
+/* The soft blue glow behind standalone pages. */
 @utility bg-page-glow {
   background-image:
-    radial-gradient(60rem 32rem at 100% 0%, #ffe9f8 0%, transparent 65%),
-    radial-gradient(48rem 32rem at 10% 90%, #efeaff 0%, transparent 65%);
+    radial-gradient(60rem 32rem at 100% 0%, rgb(37 99 235 / 0.13) 0%, transparent 65%),
+    radial-gradient(48rem 32rem at 10% 90%, rgb(79 125 243 / 0.08) 0%, transparent 65%);
 }

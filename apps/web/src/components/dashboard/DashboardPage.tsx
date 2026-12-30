@@ -158,7 +158,7 @@ const palette = [
 ];
 
 const panel =
-  "rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm";
+  "rounded-2xl border border-border/60 bg-card/60 p-5 text-card-foreground shadow-sm backdrop-blur-xl";
 
 const heading = "text-base font-semibold text-foreground";
 const sub = "mt-1 text-xs text-muted-foreground";
@@ -305,7 +305,7 @@ export function DashboardPage() {
   ];
 
   return (
-    <div className="bg-background p-4 text-foreground md:p-6">
+    <div className="bg-transparent p-4 text-foreground md:p-6">
       <header className="mb-6">
         <p className="text-xs font-medium uppercase tracking-wider text-primary">
           Revenue overview
@@ -331,7 +331,7 @@ export function DashboardPage() {
               key={title}
               className={
                 index === 0
-                  ? "rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-500 p-5 text-white shadow-sm"
+                  ? "rounded-2xl bg-gradient-to-br from-blue-600 to-blue-400 p-5 text-white shadow-sm"
                   : panel
               }
             >
@@ -639,7 +639,7 @@ export function DashboardPage() {
           {alerts.map((alert) => (
             <div
               key={alert.title}
-              className="rounded-xl bg-muted p-4"
+              className="rounded-xl border border-border/50 bg-card/40 p-4 shadow-sm backdrop-blur-lg"
             >
               <div className="flex justify-between text-sm font-medium">
                 {alert.title}
@@ -651,7 +651,7 @@ export function DashboardPage() {
         </div>
       </section>
 
-      <section className="mt-5 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm">
+      <section className="mt-5 overflow-hidden rounded-2xl border border-border/60 bg-card/60 text-card-foreground shadow-sm backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div className="flex items-center gap-3">
             <PhoneCall
@@ -669,7 +669,7 @@ export function DashboardPage() {
           </div>
 
           <div
-            className="flex rounded-xl bg-muted p-1"
+            className="flex rounded-xl border border-border/50 bg-card/40 p-1 shadow-sm backdrop-blur-lg"
             aria-label="Call period"
           >
             {(
@@ -707,7 +707,7 @@ export function DashboardPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[650px] text-left text-sm">
-            <thead className="bg-muted text-xs uppercase text-muted-foreground">
+            <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
               <tr>
                 {[
                   "Sales Rep",
@@ -775,7 +775,7 @@ export function DashboardPage() {
               {logs.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-xl border border-border p-3 text-sm"
+                  className="rounded-xl border border-border/60 bg-card/40 p-3 text-sm shadow-sm backdrop-blur-lg"
                 >
                   <div className="flex flex-wrap justify-between gap-2">
                     <span>
