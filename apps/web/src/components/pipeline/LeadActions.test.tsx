@@ -258,7 +258,7 @@ describe("Reclaim", () => {
     await open(page, "super_admin", workspace);
     await openReclaim();
     const text = dialog()!.textContent;
-    expect(text).toContain("They go back to 1. Start with no rep");
+    expect(text).toContain("They go back to Stage 1 (Start) with no rep");
     expect(text).toContain("2. Follow-up, 3. Email Sent, 4. Scheduling Demo");
     expect(text).toContain("More than 7 days");
     expect(text).toContain("Leads with a future callback");

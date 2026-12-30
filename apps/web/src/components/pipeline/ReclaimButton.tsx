@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { focusSoon, RECLAIM_BUTTON_ID } from "./focus";
-import { formatLeadCount } from "./format";
+import { formatLeadCount, formatStageInText } from "./format";
 import { RECLAIM_RULES } from "./reclaim";
 import { useLeadActions } from "./useLeadActions";
 import { getErrorMessage } from "./useLiveAccounts";
@@ -59,7 +59,7 @@ function ReclaimDialog({ workspace, onClose }: { workspace: Workspace; onClose: 
   return (
     <ConfirmDialog
       title="Reclaim stalled leads?"
-      description={`They go back to ${stageLabels[1]} with no rep, so anyone on the team can claim them.`}
+      description={`They go back to ${formatStageInText(workspace, 1)} with no rep, so anyone on the team can claim them.`}
       confirmLabel="Reclaim leads"
       savingLabel="Reclaiming…"
       canConfirm={limit !== undefined && limit > 0}

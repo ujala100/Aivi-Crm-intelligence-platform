@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatAgo, formatDate, formatInr, formatPhone, formatPlan, formatStateCode, istDay } from "./format";
+import { formatAgo, formatDate, formatInr, formatPhone, formatPlan, formatStageInText, formatStateCode, istDay } from "./format";
 
 it.each([
   [0, "INR 0"],
@@ -43,4 +43,11 @@ it("shortens known states and leaves anything else as it was saved", () => {
   expect(formatStateCode(" tamil nadu ")).toBe("TN");
   expect(formatStateCode("Nepal")).toBe("Nepal");
   expect(formatStateCode(null)).toBeNull();
+});
+
+it("names a stage inside a sentence in each workspace's words", () => {
+  expect(formatStageInText("campus", 1)).toBe("Stage 1 (Start)");
+  expect(formatStageInText("hmw", 1)).toBe("Stage 1 (Start)");
+  expect(formatStageInText("campus", 6)).toBe("Stage 6 (MOU Sent)");
+  expect(formatStageInText("hmw", 6)).toBe("Stage 6 (Proposal / MOU Sent)");
 });

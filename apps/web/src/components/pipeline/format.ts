@@ -1,4 +1,4 @@
-import { PRICING_SLABS, type Workspace } from "@aivi/shared";
+import { PRICING_SLABS, STAGES, type StageCode, type Workspace } from "@aivi/shared";
 
 const TIME_ZONE = "Asia/Kolkata";
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
@@ -22,6 +22,12 @@ export function formatInr(amount: number): string {
 /** 1 lead, 1,200 leads. */
 export function formatLeadCount(count: number): string {
   return `${count.toLocaleString("en-IN")} ${count === 1 ? "lead" : "leads"}`;
+}
+
+/** A stage inside a sentence: Stage 1 (Start). The shared label, "1. Start", reads as the end of one. */
+export function formatStageInText(workspace: Workspace, stage: StageCode): string {
+  const name = STAGES[stage]!.labels[workspace].replace(/^\d+\.\s*/, "");
+  return `Stage ${stage} (${name})`;
 }
 
 /** Dates are always shown in Indian time, wherever the browser is. */
