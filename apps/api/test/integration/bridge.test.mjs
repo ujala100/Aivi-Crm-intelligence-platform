@@ -22,13 +22,18 @@ test("only a verified metadata rollback is excluded from the event journal",asyn
 
 test("isolated app routes health and synthetic JWT lookup through guard",async()=>{
   const pool=new FakePool(),lookups=[];
-  pool.permits=t=>t==="SELECT 1"||t==="nested"||t.includes("FROM crm_users");
+  pool.permits=t=>t==="SELECT 1"||t==="nested"||t.includes("FROM crm_users")||t.includes("FROM crm_attendance");
   const checkout=pool.checkout.bind(pool);
   pool.checkout=c=>{
     checkout(c);
     pool.instrumented.add(c);
     const query=c.query.bind(c);
     c.query=async(text,args)=>{
+      if(text.includes("FROM crm_attendance")){
+        assert.equal(args[0],"active");
+        assert.match(args[1],/^\d{4}-\d{2}-\d{2}$/);
+        return {command:"SELECT",rowCount:0,rows:[]};
+      }
       if(!text.includes("FROM crm_users"))return query(text,args);
       assert.match(text,/WHERE uid = \$1/);
       const uid=args[0];
@@ -61,6 +66,7 @@ test("isolated app routes health and synthetic JWT lookup through guard",async()
       if(status===200){
         const {data}=await response.json();
         assert.equal(data.user.role,"admin");
+        assert.equal(data.attendance,null);
         assert.deepEqual(data.user.assignedProducts,["campus"]);
       }
     }
@@ -72,7 +78,7 @@ test("isolated app routes health and synthetic JWT lookup through guard",async()
     await Promise.all([captured.query("SELECT 1"),captured.query("SELECT 1")]);
     await withTransaction(db=>db.query("nested"));
     assert.deepEqual(pool.clients.at(-1).calls,["BEGIN","nested","COMMIT"]);
-    assert.equal(pool.clients.length,9);
+    assert.equal(pool.clients.length,10);
     for(const phases of pool.phases.values())assert.deepEqual(phases,["probe","runtime"]);
   }finally{
     await new Promise(resolve=>server.close(resolve));

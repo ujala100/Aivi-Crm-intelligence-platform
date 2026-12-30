@@ -6,9 +6,8 @@ import { requestIdMiddleware } from "./middleware/requestId.js";
 import { standardApiLimiter } from "./middleware/rateLimit.js";
 import { requireFirebaseAuth } from "./middleware/authJwt.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
-import { sendSuccess } from "./utils/errors.js";
 import { healthRouter } from "./routes/health.js";
-import { usersRouter } from "./routes/users.js";
+import { currentProfile, usersRouter } from "./routes/users.js";
 import { accountsRouter } from "./routes/accounts.js";
 import { callsRouter } from "./routes/calls.js";
 import { attendanceRouter } from "./routes/attendance.js";
@@ -68,9 +67,7 @@ export function createApp(): express.Express {
   app.use("/api/crm/health", healthRouter);
 
   // Authenticated profile shortcut matching FRD contract (/api/crm/me)
-  app.get("/api/crm/me", standardApiLimiter, requireFirebaseAuth, (_req, res) => {
-    sendSuccess(res, { user: res.locals.user });
-  });
+  app.get("/api/crm/me", standardApiLimiter, requireFirebaseAuth, currentProfile);
 
   // SSE stream (supports fetch-Bearer OR 30s single-use opaque ticket)
   app.use("/api/crm/events", eventsRouter);
