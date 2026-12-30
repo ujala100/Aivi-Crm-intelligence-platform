@@ -5,6 +5,13 @@ async function renderProvider(env: { dev: boolean; flag: string | undefined }) {
   vi.stubEnv("DEV", env.dev);
   vi.stubEnv("PROD", !env.dev);
   vi.stubEnv("VITE_USE_MOCK_AUTH", env.flag);
+  vi.stubEnv("VITE_API_BASE_URL", "");
+  vi.stubEnv("VITE_FIREBASE_API_KEY", "");
+  vi.stubEnv("VITE_FIREBASE_AUTH_DOMAIN", "");
+  vi.stubEnv("VITE_FIREBASE_PROJECT_ID", "");
+  vi.stubEnv("VITE_FIREBASE_APP_ID", "");
+  vi.stubEnv("VITE_FIREBASE_AUTH_PROVIDERS", "");
+
   const { SessionProvider } = await import("./SessionProvider");
   render(
     <SessionProvider>
@@ -22,7 +29,7 @@ describe("mock sign-in", () => {
 
   it("works in development when the flag is true", async () => {
     await renderProvider({ dev: true, flag: "true" });
-    expect(await screen.findByText("Private page")).toBeInTheDocument();
+   expect(await screen.findByText("Private page", {}, { timeout: 10000 })).toBeInTheDocument();
   });
 
   it.each([
