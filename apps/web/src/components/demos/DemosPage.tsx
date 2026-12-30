@@ -15,7 +15,7 @@ export function DemosPage() {
   const shown = items.filter((item) => filter === "All" || (filter === "Scheduled" ? item.stage === 5 : item.stage === 4));
   return (
     <div className="space-y-5">
-      <header><p className="text-sm text-muted-foreground">Product walkthroughs and outcomes</p><h1 className="mt-1 text-2xl font-semibold">Demos</h1></header>
+      <header><p className="text-sm text-muted-foreground">Product walkthroughs and outcomes</p><h2 className="mt-1 text-2xl font-semibold">Demos</h2></header>
       <p className="w-fit rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">Sample data · {workspace === "campus" ? "Campus OS" : "HackMyWebsite"}</p>
       <section className="rounded-2xl border border-border/60 bg-card/60 p-5 shadow-sm backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Demo pipeline</h2><p className="mt-1 text-sm text-muted-foreground">Track scheduled walkthroughs and accounts ready to book.</p></div><div className="flex flex-wrap gap-2">{(["All", "Scheduled", "To schedule"] as const).map((option) => <button key={option} type="button" aria-pressed={filter === option} onClick={() => setFilter(option)} className={`rounded-full border px-3 py-1.5 text-xs ${filter === option ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>{option}</button>)}</div></div>

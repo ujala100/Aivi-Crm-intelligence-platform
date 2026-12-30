@@ -83,7 +83,7 @@ export function AppShell() {
             <Sidebar {...sidebarProps} onNavigate={() => setMenuOpen(false)} />
           </SheetContent>
         </Sheet>
-        <div className="flex min-w-0 flex-1 flex-col bg-background bg-page-glow shadow-sm lg:rounded-l-2xl lg:border-l">
+        <div className="flex min-w-0 flex-1 flex-col bg-page-glow shadow-sm lg:rounded-l-2xl lg:border-l">
           <TopBar
             workspace={workspace}
             title={title}

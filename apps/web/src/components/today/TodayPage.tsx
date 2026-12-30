@@ -16,7 +16,7 @@ export function TodayPage() {
     <div className="space-y-5">
       <header>
         <p className="text-sm text-muted-foreground">Your daily workspace</p>
-        <h1 className="mt-1 text-2xl font-semibold">Today</h1>
+        <h2 className="mt-1 text-2xl font-semibold">Today</h2>
       </header>
       <p className="w-fit rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">Sample data · {workspace === "campus" ? "Campus OS" : "HackMyWebsite"}</p>
       <section className="rounded-2xl border border-border/60 bg-card/60 p-5 shadow-sm backdrop-blur-xl">
