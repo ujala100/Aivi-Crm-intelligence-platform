@@ -41,7 +41,7 @@ export function TopBar({ workspace, title, primaryAction, menuButtonRef, onOpenM
   };
 
   return (
-    <header className="flex min-h-topbar flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 md:flex-nowrap lg:px-7 lg:py-0">
+    <header className="mx-3 mt-3 flex min-h-topbar flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-border/60 bg-card/70 px-4 py-3 shadow-sm backdrop-blur-xl md:flex-nowrap lg:px-6 lg:py-0">
       <Button
         ref={menuButtonRef}
         variant="ghost"
@@ -65,7 +65,7 @@ export function TopBar({ workspace, title, primaryAction, menuButtonRef, onOpenM
           maxLength={120}
           aria-label="Search leads"
           placeholder="Search leads"
-          className="pl-9"
+          className="rounded-full bg-background/60 pl-9"
         />
       </form>
       <div className="ml-auto flex shrink-0 items-center gap-2">

@@ -39,7 +39,7 @@ export function Sidebar({ workspace, pageId, onSignOut, onNavigate }: SidebarPro
   );
 
   return (
-    <div className="flex h-full flex-col gap-5 overflow-y-auto bg-sidebar px-4 pt-8 pb-4">
+    <div className="m-3 flex h-[calc(100%-1.5rem)] flex-col gap-5 overflow-y-auto rounded-3xl border border-border bg-sidebar px-4 pt-6 pb-4 shadow-lg">
       <Link
         to={`/${workspace}/${DEFAULT_PAGE}`}
         onClick={onNavigate}

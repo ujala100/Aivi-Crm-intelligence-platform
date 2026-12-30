@@ -331,7 +331,7 @@ export function DashboardPage() {
               key={title}
               className={
                 index === 0
-                  ? "rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-500 p-5 text-white shadow-sm"
+                  ? "rounded-2xl bg-gradient-to-br from-blue-600 to-blue-400 p-5 text-white shadow-sm"
                   : panel
               }
             >

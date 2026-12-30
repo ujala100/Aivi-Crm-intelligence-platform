@@ -24,13 +24,13 @@
   --border: rgba(15, 23, 42, 0.075);
   --input: rgba(15, 23, 42, 0.11);
   --ring: #2563eb;
-  --sidebar: #fdfbfe;
-  --sidebar-foreground: #453d57;
-  --nav-active: #ffedf9;
-  --nav-active-foreground: #a3127d;
-  --table-header: #f4edfd;
-  --highlight-from: #c51771;
-  --highlight-to: #ac1b9f;
+  --sidebar: #f3f6fd;
+  --sidebar-foreground: #33415c;
+  --nav-active: #ffffff;
+  --nav-active-foreground: #2563eb;
+  --table-header: #e4ebf9;
+  --highlight-from: #2563eb;
+  --highlight-to: #4f7df3;
   --radius: 16px;
 }
 
