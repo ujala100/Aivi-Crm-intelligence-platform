@@ -31,19 +31,21 @@ export function DialerSettings() {
 
 function DialerPanel() {
   const api = useApiClient();
+  const { user } = useSignedInSession();
   const queryClient = useQueryClient();
   const [secret, setSecret] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [show, setShow] = useState(false);
   const [page, setPage] = useState(1);
   const [triageOnly, setTriageOnly] = useState(false);
 
   const config = useQuery({
-    queryKey: ["dialer", "config"],
+    queryKey: ["dialer", user.uid, "config"],
     queryFn: async () => (await api.get<DialerConfig>("/config/dialer")).data
   });
   const logs = useQuery({
-    queryKey: ["dialer", "logs", page, triageOnly],
+    queryKey: ["dialer", user.uid, "logs", page, triageOnly],
     queryFn: async () =>
       (await api.get<LogPage>("/webhooks/logs", { query: { page, needs_triage: triageOnly } })).data
   });
@@ -60,7 +62,7 @@ function DialerPanel() {
       await api.put("/config/dialer", { secret });
       setSecret("");
       setMessage("Secret saved. The old secret no longer works.");
-      await queryClient.invalidateQueries({ queryKey: ["dialer", "config"] });
+      await queryClient.invalidateQueries({ queryKey: ["dialer", user.uid, "config"] });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save the secret.");
     } finally {
@@ -82,12 +84,27 @@ function DialerPanel() {
         <div className="flex flex-wrap gap-2">
           <input
             aria-label="New secret"
+            type={show ? "text" : "password"}
+            autoComplete="new-password"
             className="min-w-64 flex-1 rounded-md border px-3 py-1.5"
             value={secret}
             onChange={(event) => setSecret(event.target.value)}
             placeholder="At least 32 characters"
           />
           <Button variant="outline" onClick={generate}>Generate</Button>
+          <Button variant="outline" onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</Button>
+          <Button
+            variant="outline"
+            disabled={!secret}
+            onClick={() =>
+              void navigator.clipboard.writeText(secret).then(
+                () => setMessage("Secret copied."),
+                () => setMessage("Could not copy. Show the secret and copy it by hand.")
+              )
+            }
+          >
+            Copy
+          </Button>
           <Button onClick={() => void save()} disabled={saving || secret.trim().length < 32}>
             Save secret
           </Button>
