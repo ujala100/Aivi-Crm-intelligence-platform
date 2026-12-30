@@ -3,6 +3,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { DEFAULT_PAGE, NAV_ITEMS } from "@/components/layout/navigation";
 import { LeadsPage } from "@/components/pipeline/LeadsPage";
 import { PipelinePage } from "@/components/pipeline/PipelinePage";
+import { TodayPage } from "@/components/today/TodayPage";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toast";
 import { getAllowedWorkspaces } from "@/lib/access";
@@ -43,6 +44,7 @@ export function AppRoutes() {
         {/* To add your page, put <Route path="your-id" element={<YourPage />} /> here. */}
         <Route path="leads" element={<LeadsPage />} />
         <Route path="pipeline" element={<PipelinePage />} />
+        <Route path="today" element={<TodayPage />} />
         <Route
   path="dashboard"
   element={

@@ -1,6 +1,7 @@
 import type { UserRole } from "@aivi/shared";
 import {
   CalendarClockIcon,
+  CalendarDaysIcon,
   ClipboardCheckIcon,
   ContactIcon,
   FileTextIcon,
@@ -26,6 +27,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboardIcon },
+  { id: "today", label: "Today", icon: CalendarDaysIcon, primaryAction: "log_call" },
   { id: "follow-ups", label: "Follow-ups", icon: CalendarClockIcon, primaryAction: "log_call" },
   { id: "leads", label: "Leads", icon: ContactIcon },
   { id: "pipeline", label: "Pipeline", icon: KanbanIcon },
