@@ -158,7 +158,7 @@ const palette = [
 ];
 
 const panel =
-  "rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm";
+  "rounded-2xl border border-border/60 bg-card/60 p-5 text-card-foreground shadow-sm backdrop-blur-xl";
 
 const heading = "text-base font-semibold text-foreground";
 const sub = "mt-1 text-xs text-muted-foreground";
@@ -639,7 +639,7 @@ export function DashboardPage() {
           {alerts.map((alert) => (
             <div
               key={alert.title}
-              className="rounded-xl bg-muted p-4"
+              className="rounded-xl border border-border/50 bg-card/40 p-4 shadow-sm backdrop-blur-lg"
             >
               <div className="flex justify-between text-sm font-medium">
                 {alert.title}
@@ -669,7 +669,7 @@ export function DashboardPage() {
           </div>
 
           <div
-            className="flex rounded-xl bg-muted p-1"
+            className="flex rounded-xl border border-border/50 bg-card/40 p-1 shadow-sm backdrop-blur-lg"
             aria-label="Call period"
           >
             {(
@@ -775,7 +775,7 @@ export function DashboardPage() {
               {logs.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-xl border border-border p-3 text-sm"
+                  className="rounded-xl border border-border/60 bg-card/40 p-3 text-sm shadow-sm backdrop-blur-lg"
                 >
                   <div className="flex flex-wrap justify-between gap-2">
                     <span>

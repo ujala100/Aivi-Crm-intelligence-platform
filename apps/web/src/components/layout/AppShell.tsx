@@ -64,7 +64,7 @@ export function AppShell() {
       >
         Skip to content
       </a>
-      <div className="flex min-h-dvh bg-sidebar">
+      <div className="app-shell-ambient relative isolate flex min-h-dvh bg-sidebar">
         <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 lg:block">
           <Sidebar {...sidebarProps} />
         </aside>

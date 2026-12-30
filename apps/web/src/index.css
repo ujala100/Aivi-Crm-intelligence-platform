@@ -101,9 +101,32 @@
   scrollbar-color: rgb(98 90 117 / 0.45) transparent;
 }
 
-/* The soft pink and lavender glow behind every page. */
+/* A quiet blue glass ribbon behind the workspace shell. */
+.app-shell-ambient::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto auto;
+  width: min(72vw, 68rem);
+  height: min(75vh, 48rem);
+  content: "";
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 72% 14%, rgb(37 99 235 / 0.19), transparent 38%),
+    radial-gradient(ellipse at 88% 32%, rgb(79 125 243 / 0.12), transparent 42%),
+    linear-gradient(148deg, transparent 38%, rgb(255 255 255 / 0.28) 48%, transparent 57%);
+  filter: blur(10px);
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell-ambient::before {
+    filter: none;
+  }
+}
+
+/* The soft blue glow behind standalone pages. */
 @utility bg-page-glow {
   background-image:
-    radial-gradient(60rem 32rem at 100% 0%, #ffe9f8 0%, transparent 65%),
-    radial-gradient(48rem 32rem at 10% 90%, #efeaff 0%, transparent 65%);
+    radial-gradient(60rem 32rem at 100% 0%, rgb(37 99 235 / 0.13) 0%, transparent 65%),
+    radial-gradient(48rem 32rem at 10% 90%, rgb(79 125 243 / 0.08) 0%, transparent 65%);
 }
