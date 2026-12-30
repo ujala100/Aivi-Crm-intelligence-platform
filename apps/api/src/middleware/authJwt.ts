@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
-import type { UserRole } from "@aivi/shared";
+import { USER_ROLES, type UserRole } from "@aivi/shared";
 import { getEnv } from "../config/env.js";
 import { getPool } from "../db/pool.js";
 import { AppError } from "../utils/errors.js";
@@ -38,7 +38,7 @@ interface UserRow {
   is_active: boolean;
 }
 
-async function findUser(uid: string): Promise<UserRow | undefined> {
+export async function findUser(uid: string): Promise<UserRow | undefined> {
   const result = await getPool().query<UserRow>(
     `SELECT uid, email, full_name, role, assigned_products, is_active
      FROM crm_users
@@ -103,7 +103,7 @@ export function createFirebaseAuth(
 
       const uid = await verifyUid(token, projectId(), keys);
       const row = await lookup(uid);
-      if (!row || !row.is_active) {
+      if (!row || row.uid !== uid || row.is_active !== true || !USER_ROLES.includes(row.role)) {
         throw new AppError(403, "FORBIDDEN", "Account is missing or inactive in crm_users.");
       }
       res.locals.user = {
