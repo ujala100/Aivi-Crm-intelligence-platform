@@ -62,6 +62,36 @@ test("Stale version throws 409 VERSION_CONFLICT", () => {
   );
 });
 
+test("Non-owner cannot use stale versions to distinguish a claimed lead", () => {
+  for (const version of [2, 3]) {
+    assert.throws(
+      () =>
+        evaluateStageTransition(
+          makeAccount({ stage: 3, assigned_rep_uid: "rep_a", version: 3 }),
+          { uid: "rep_b", role: "associate" },
+          { version, to_stage: 4 }
+        ),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.status === 403 &&
+        err.code === "FORBIDDEN" &&
+        err.details === undefined
+    );
+  }
+});
+
+test("Stale Stage 1 claim conflicts do not disclose the current version", () => {
+  assert.throws(
+    () =>
+      evaluateStageTransition(
+        makeAccount({ assigned_rep_uid: "rep_a", version: 3 }),
+        { uid: "rep_b", role: "associate" },
+        { version: 2, to_stage: 2 }
+      ),
+    (err: unknown) => err instanceof AppError && err.details === undefined
+  );
+});
+
 test("Stage 1 -> 2 without phone or LinkedIn URL throws 422 STAGE_GATE_FAILED", () => {
   assert.throws(
     () =>

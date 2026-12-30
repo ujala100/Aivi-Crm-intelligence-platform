@@ -70,9 +70,23 @@ export function evaluateStageTransition(
   const fromStage = account.stage as StageCode;
   const toStage = input.to_stage;
   const admin = isAdminRole(actor.role);
+  const isClaimedByOther =
+    account.assigned_rep_uid !== null && account.assigned_rep_uid !== actor.uid;
 
-  // 1. Optimistic lock check
+  // 1. Do not disclose version state to an associate who cannot access the lead.
+  if (!admin && fromStage !== 1 && isClaimedByOther) {
+    throw new AppError(403, "FORBIDDEN", "You can only transition leads assigned to you.");
+  }
+
+  // 2. Optimistic lock check
   if (account.version !== input.version) {
+    if (!admin && isClaimedByOther) {
+      throw new AppError(
+        409,
+        "VERSION_CONFLICT",
+        "This lead was updated by someone else. Refresh and try again."
+      );
+    }
     throw new AppError(
       409,
       "VERSION_CONFLICT",
@@ -81,10 +95,7 @@ export function evaluateStageTransition(
     );
   }
 
-  // 2. Ownership check for non-admins on already-claimed leads (Stages 2-10 or assigned Stage 1)
-  const isClaimedByOther =
-    account.assigned_rep_uid !== null && account.assigned_rep_uid !== actor.uid;
-
+  // 3. Preserve the existing Stage 1 claim-conflict response.
   if (!admin && fromStage === 1 && isClaimedByOther) {
     throw new AppError(
       409,
@@ -92,11 +103,8 @@ export function evaluateStageTransition(
       "Lead has already been claimed by another associate."
     );
   }
-  if (!admin && fromStage !== 1 && isClaimedByOther) {
-    throw new AppError(403, "FORBIDDEN", "You can only transition leads assigned to you.");
-  }
 
-  // 3. Re-opening from Stage 0 -> active (DN-06 safe default: Admin only)
+  // 4. Re-opening from Stage 0 -> active (DN-06 safe default: Admin only)
   if (fromStage === 0 && toStage !== 0) {
     if (!admin) {
       throw new AppError(
@@ -116,7 +124,7 @@ export function evaluateStageTransition(
     };
   }
 
-  // 4. Moving to Stage 0 (Not Interested) — bypasses contact gate; does NOT assign ownership
+  // 5. Moving to Stage 0 (Not Interested) — bypasses contact gate; does NOT assign ownership
   if (toStage === 0) {
     if (!input.disqualified_reason || input.disqualified_reason.trim().length === 0) {
       throw new AppError(
@@ -143,12 +151,12 @@ export function evaluateStageTransition(
     };
   }
 
-  // 5. Same stage no-op protection (allow milestone edits via PATCH instead)
+  // 6. Same stage no-op protection (allow milestone edits via PATCH instead)
   if (fromStage === toStage) {
     throw new AppError(422, "VALIDATION_ERROR", "Lead is already in the requested stage.");
   }
 
-  // 6. Moving backward, out of Stage 10, or marking Stage 8/10 (DN-13 safe default: Admin only)
+  // 7. Moving backward, out of Stage 10, or marking Stage 8/10 (DN-13 safe default: Admin only)
   if (!admin && (fromStage === 10 || toStage < fromStage || toStage === 8 || toStage === 10)) {
     throw new AppError(
       403,
@@ -157,7 +165,7 @@ export function evaluateStageTransition(
     );
   }
 
-  // 7. Stage 1 -> 2..10 Blueprint contact gate + atomic ownership claim
+  // 8. Stage 1 -> 2..10 Blueprint contact gate + atomic ownership claim
   const claimingFromPool = fromStage === 1 && account.assigned_rep_uid === null;
   if (fromStage === 1) {
     const ok = hasVerifiedContactForClaim({
@@ -173,7 +181,7 @@ export function evaluateStageTransition(
     }
   }
 
-  // 8. Stage 5 requires demo_scheduled_at (supplied or already saved)
+  // 9. Stage 5 requires demo_scheduled_at (supplied or already saved)
   if (toStage === 5 && !input.demo_scheduled_at && !account.demo_scheduled_at) {
     throw new AppError(
       422,
