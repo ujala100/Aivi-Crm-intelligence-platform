@@ -23,6 +23,8 @@ const account = {
 };
 const statements: { sql: string; params: unknown[] }[] = [];
 let target = { ...user, uid: "target" };
+let claimObservation = false;
+let claimProof = false;
 let collision = false;
 let equivalent = false;
 let url: string;
@@ -34,7 +36,10 @@ async function query(text: string, params: unknown[] = []) {
   statements.push({ sql, params });
   let rows: unknown[] = [];
   if (sql.includes("FROM crm_users")) rows = [target];
-  else if (sql.startsWith("INSERT INTO crm_call_logs") && collision) rows = [];
+  else if (sql.startsWith("SELECT 1 FROM crm_activity_logs")) rows = claimProof ? [{}] : [];
+  else if (sql.endsWith("AND stage = 1 AND assigned_rep_uid IS NULL")) {
+    rows = claimObservation ? [{ ...account, stage: 1, assigned_rep_uid: null, version: 1 }] : [];
+  } else if (sql.startsWith("INSERT INTO crm_call_logs") && collision) rows = [];
   else if (sql.startsWith("SELECT * FROM crm_call_logs WHERE idempotency_key")) rows = equivalent ? [{ id: "7" }] : [];
   else if (sql.includes("GROUP BY stage")) {
     rows = [{ stage: 1, count: "1", total_value_inr: params[0] === "campus" ? "100" : "250" }];
@@ -86,7 +91,7 @@ after(() => { close?.(); mock.restoreAll(); });
 beforeEach(() => {
   Object.assign(user, { role: "admin", assigned_products: ["campus"], is_active: true, uid: "rep" });
   target = { ...user, uid: "target", role: "associate", assigned_products: ["campus", "hmw"] };
-  collision = equivalent = false;
+  claimObservation = claimProof = collision = equivalent = false;
   Object.assign(account, { version: 1, workspace: "hmw", assigned_rep_uid: null, stage: 1, archived_at: null });
 });
 
@@ -188,7 +193,7 @@ for (const [label, role, workspace, owner, stage, version, expected] of [
     if (expected === 404) account.archived_at = new Date();
     const response = await request("POST", "/accounts/1/transition", { version, to_stage: stage + 1 });
     assert.equal(response.status, expected);
-    const sql = statements.map(s => s.sql);
+    const sql = statements.map(s => s.sql).filter(q => !q.endsWith("AND stage = 1 AND assigned_rep_uid IS NULL"));
     assert.equal(sql[0], "BEGIN");
     assert.match(sql[1]!, /^SELECT .*assigned_rep_uid.*FROM crm_accounts WHERE account_id = \$1 AND archived_at IS NULL FOR UPDATE$/);
     assert.match(sql[1]!.split(" FROM ")[0]!, /\barchived_at\b/);
@@ -343,6 +348,22 @@ test("manual call collision requires an authorized matching persisted payload", 
   equivalent = true;
   assert.equal((await (await replay()).json()).data.duplicate, true);
   assert.ok(!statements.some(s => s.sql.startsWith("UPDATE")));
+});
+
+test("claim conflict needs both observed eligibility and matching claim evidence", async () => {
+  user.role = "associate";
+  Object.assign(account, { workspace: "campus", stage: 2, assigned_rep_uid: "other", version: 2 });
+  for (const [seen, proof, version, status] of [[false,true,1,403],[true,false,1,403],[true,true,2,403],[true,true,1,409]] as const) {
+    claimObservation = seen;
+    claimProof = proof;
+    const res = await request("POST", "/accounts/1/transition", { version, to_stage: 2 });
+    assert.equal(res.status, status);
+    const { error } = await res.json();
+    assert.equal(error.code, status === 409 ? "STAGE_CLAIM_CONFLICT" : "FORBIDDEN");
+    assert.equal(error.details, undefined);
+    assert.equal(statements.at(-1)?.sql, "ROLLBACK");
+    assert.ok(!statements.some(q => /^(UPDATE|INSERT)/.test(q.sql)));
+  }
 });
 
 test("associate duplicate suggestions use persisted ownership and open pool scope", async () => {
