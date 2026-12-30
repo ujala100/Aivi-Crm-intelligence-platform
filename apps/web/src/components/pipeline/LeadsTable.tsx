@@ -24,9 +24,10 @@ interface LeadsTableProps {
   selection:
     | { ids: ReadonlySet<string>; onChange: (accountIds: string[], selected: boolean) => void }
     | undefined;
+  onAccountClick?: (account: Account) => void;
 }
 
-export function LeadsTable({ workspace, accounts, repNames, now, selection }: LeadsTableProps) {
+export function LeadsTable({ workspace, accounts, repNames, now, selection, onAccountClick }: LeadsTableProps) {
   const pageIds = accounts?.map((account) => account.account_id) ?? [];
   const selectedOnPage = pageIds.filter((id) => selection?.ids.has(id)).length;
   const allSelected = pageIds.length > 0 && selectedOnPage === pageIds.length;
@@ -97,7 +98,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection }: Le
                 </TableCell>
               )}
               <TableHead scope="row" title={name} className="max-w-44 truncate font-semibold 2xl:max-w-80">
-                {name}
+                <button type="button" className="max-w-full truncate text-left hover:text-primary" onClick={() => onAccountClick?.(account)}>{name}</button>
               </TableHead>
               <TableCell title={location} className="text-muted-foreground">
                 {shortLocation}

@@ -12,6 +12,9 @@ import { LeadsFilters } from "./LeadsFilters";
 import { LeadsTable, SELECT_PAGE_ID } from "./LeadsTable";
 import { Pagination } from "./Pagination";
 import { useAccounts } from "./useAccounts";
+import { LeadDrawer } from "@/components/leads/LeadDrawer";
+import { LogCallSheet } from "@/components/calls/LogCallSheet";
+import type { Account } from "./types";
 
 const PAGE_SIZE = 10;
 const NONE: ReadonlySet<string> = new Set();
@@ -30,6 +33,8 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
   const [filters, setFilters] = useState<LeadFilterValues>({ ...NO_LEAD_FILTERS, search: initialSearch });
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState(NONE);
+  const [detailAccount, setDetailAccount] = useState<Account | null>(null);
+  const [callingAccount, setCallingAccount] = useState<Account | null>(null);
   const canUseBulkActions = isAdminRole(user.role);
 
   const { leads, now } = useMemo(() => {
@@ -126,10 +131,13 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
             repNames={repNames}
             now={now}
             selection={canUseBulkActions ? { ids: selectedIds, onChange: changeSelection } : undefined}
+            onAccountClick={setDetailAccount}
           />
           {leads && <Pagination page={page} pageSize={PAGE_SIZE} total={leads.length} onPageChange={setPage} />}
         </Card>
       )}
+      <LeadDrawer account={detailAccount} open={!!detailAccount} onOpenChange={(open) => !open && setDetailAccount(null)} onLogCall={(account) => { setDetailAccount(null); setCallingAccount(account); }} />
+      <LogCallSheet account={callingAccount} open={!!callingAccount} onOpenChange={(open) => !open && setCallingAccount(null)} />
     </div>
   );
 }

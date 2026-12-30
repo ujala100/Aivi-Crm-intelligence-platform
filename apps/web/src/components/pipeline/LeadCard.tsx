@@ -17,6 +17,8 @@ interface LeadCardProps {
   canArchive: boolean;
   now: Date;
   onStageChange: (account: Account, stage: StageCode) => void;
+  onQuickPitch: (account: Account) => void;
+  onOpenAccount: (account: Account) => void;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -28,7 +30,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function LeadCard({ account, repName, canArchive, now, onStageChange }: LeadCardProps) {
+export function LeadCard({ account, repName, canArchive, now, onStageChange, onQuickPitch, onOpenAccount }: LeadCardProps) {
   const { workspace, name, next_callback_at: callbackAt } = account;
   const location = [account.city, account.state_region].filter(Boolean).join(", ");
   const overdue = isOverdue(account, now);
@@ -38,7 +40,7 @@ export function LeadCard({ account, repName, canArchive, now, onStageChange }: L
     <li>
       <Card className="space-y-3 p-3.5 text-xs">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-sm leading-snug font-semibold">{name}</h3>
+          <button type="button" onClick={() => onOpenAccount(account)} className="text-left text-sm leading-snug font-semibold hover:text-primary">{name}</button>
           {/* TODO(Priyanshi): connect the edit and archive pop-ups, then remove `disabled`. */}
           <div className="-mt-1 -mr-1 flex shrink-0">
             <Button variant="ghost" size="icon" className="size-7" disabled title="Coming soon" aria-label={`Edit ${name}`}>
@@ -88,15 +90,16 @@ export function LeadCard({ account, repName, canArchive, now, onStageChange }: L
           <p className="font-semibold">{account.primary_contact_name ?? "No contact"}</p>
           <div className="flex items-center justify-between gap-2"><p className="text-muted-foreground tabular-nums">{formatPhone(account.primary_phone)}</p><DialButton name={name} phone={account.primary_phone} /></div>
         </div>
-        {/* TODO(Priyanshi, Ujala): connect these when the pop-ups and dialer are ready. */}
+        {/* Lead contact actions */}
         <div className="grid grid-cols-2 gap-2 border-t pt-3">
           {[WORKSPACE_LABELS[workspace].findContact, "Contacts", "Log Call", "Quick Pitch"].map((label) => (
             <Button
               key={label}
               size="sm"
               variant={label === "Log Call" ? "default" : "outline"}
-              disabled
-              title="Coming soon"
+              disabled={label !== "Quick Pitch"}
+              title={label === "Quick Pitch" ? "Create a workspace-aware opening" : "Coming soon"}
+              onClick={label === "Quick Pitch" ? () => onQuickPitch(account) : undefined}
             >
               {label}
             </Button>

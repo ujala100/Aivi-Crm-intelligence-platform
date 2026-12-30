@@ -23,6 +23,9 @@ import { PipelineFilters, type PipelineFilterValues } from "./PipelineFilters";
 import { StageColumn, stageColumnId } from "./StageColumn";
 import { SummaryCards } from "./SummaryCards";
 import type { Account } from "./types";
+import { QuickPitchDialog } from "./QuickPitchDialog";
+import { LeadDrawer } from "@/components/leads/LeadDrawer";
+import { LogCallSheet } from "@/components/calls/LogCallSheet";
 import { useAccounts } from "./useAccounts";
 
 const NO_FILTERS: PipelineFilterValues = {
@@ -38,6 +41,9 @@ export function PipelinePage() {
   const { user } = useSignedInSession();
   const { data, isError, retry, moveToStage, isSample } = useAccounts(workspace);
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [pitchAccount, setPitchAccount] = useState<Account | null>(null);
+  const [detailAccount, setDetailAccount] = useState<Account | null>(null);
+  const [callingAccount, setCallingAccount] = useState<Account | null>(null);
 
   const view = useMemo(() => {
     if (!data) return undefined;
@@ -65,9 +71,13 @@ export function PipelinePage() {
 
   const repNames = useMemo(() => new Map(data?.reps.map((rep) => [rep.uid, rep.fullName])), [data]);
 
-  const handleStageChange = (account: Account, stage: StageCode) => {
-    moveToStage(account.account_id, stage);
-    toast.success(`${account.name} moved to ${STAGES[stage]?.labels[workspace]}`);
+  const handleStageChange = async (account: Account, stage: StageCode) => {
+    try {
+      await moveToStage(account.account_id, stage);
+      toast.success(`${account.name} moved to ${STAGES[stage]?.labels[workspace]}`);
+    } catch {
+      toast.error("The stage could not be updated. Refresh the board and try again.");
+    }
     // The card leaves this column, so keep keyboard users where they were working.
     setTimeout(() => document.getElementById(stageColumnId(account.stage))?.focus({ preventScroll: true }));
   };
@@ -125,12 +135,17 @@ export function PipelinePage() {
                   canArchive={isAdminRole(user.role)}
                   now={view!.now}
                   onStageChange={handleStageChange}
+                  onQuickPitch={setPitchAccount}
+                  onOpenAccount={setDetailAccount}
                 />
               )}
             />
           ))}
         </div>
       )}
+      <QuickPitchDialog account={pitchAccount} open={!!pitchAccount} onOpenChange={(open) => !open && setPitchAccount(null)} />
+      <LeadDrawer account={detailAccount} open={!!detailAccount} onOpenChange={(open) => !open && setDetailAccount(null)} onLogCall={(account) => { setDetailAccount(null); setCallingAccount(account); }} />
+      <LogCallSheet account={callingAccount} open={!!callingAccount} onOpenChange={(open) => !open && setCallingAccount(null)} />
     </div>
   );
 }

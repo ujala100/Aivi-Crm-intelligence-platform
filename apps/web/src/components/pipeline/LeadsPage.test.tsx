@@ -92,3 +92,10 @@ it("shortens the state but keeps the full name and place on hover", async () => 
   expect(row.getByRole("rowheader")).toHaveAttribute("title", CLAY_FORT);
   expect(row.getByText("Gwalior, MP")).toHaveAttribute("title", "Gwalior, Madhya Pradesh");
 });
+
+it("opens the account drawer from a lead name", async () => {
+  await openLeads("admin");
+  await user.click(screen.getByRole("button", { name: CLAY_FORT }));
+  expect(await screen.findByRole("dialog", { name: CLAY_FORT })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Last call" })).toBeInTheDocument();
+});

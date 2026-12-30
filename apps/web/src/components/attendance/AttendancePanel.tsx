@@ -7,6 +7,7 @@ import {
   type GetAccessToken
 } from "./attendanceApi.js";
 import "./attendance.css";
+import { AssociateSignInModal } from "./AssociateSignInModal";
 
 interface TodayResponse {
   date_ist: string;
@@ -33,6 +34,7 @@ export function AttendancePanel({ getAccessToken, apiBaseUrl = "" }: AttendanceP
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signInOpen, setSignInOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -73,6 +75,7 @@ export function AttendancePanel({ getAccessToken, apiBaseUrl = "" }: AttendanceP
       );
       setRecord(result.attendance);
       setSummary(null);
+      setSignInOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {
@@ -118,7 +121,7 @@ export function AttendancePanel({ getAccessToken, apiBaseUrl = "" }: AttendanceP
         {record?.sign_out_at && <div><dt>Signed out</dt><dd>{formatIst(record.sign_out_at)}</dd></div>}
       </dl>
 
-      {!record && <button className="attendance-button" disabled={saving} onClick={() => void signIn()}>{saving ? "Signing in…" : "Sign in for today"}</button>}
+      {!record && <button className="attendance-button" disabled={saving} onClick={() => setSignInOpen(true)}>Sign in for today</button>}
       {active && <button className="attendance-button attendance-button--secondary" disabled={saving} onClick={() => void signOut()}>{saving ? "Signing out…" : "Sign out"}</button>}
       {record?.sign_out_at && <p className="attendance-note">Your attendance for today is complete.</p>}
 
@@ -128,6 +131,7 @@ export function AttendancePanel({ getAccessToken, apiBaseUrl = "" }: AttendanceP
         <p><strong>{summary.connected_calls}</strong> connected calls</p>
         <p><strong>{formatMinutes(summary.session_duration_minutes)}</strong> session duration</p>
       </div>}
+      <AssociateSignInModal open={signInOpen} saving={saving} error={error} onOpenChange={setSignInOpen} onConfirm={() => void signIn()} />
     </section>
   );
 }

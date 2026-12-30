@@ -63,3 +63,10 @@ it("shows archive to admins only", async () => {
   expect(screen.getByRole("button", { name: `Edit ${CAMPUS_LEAD}` })).toBeDisabled();
   expect(screen.queryByRole("button", { name: /^Archive/ })).not.toBeInTheDocument();
 });
+
+it("opens a workspace-aware quick pitch from a lead card", async () => {
+  renderApp({ role: "admin" }, "/hmw/pipeline");
+  await screen.findByText(HMW_LEAD);
+  await user.click(screen.getAllByRole("button", { name: "Quick Pitch" })[0]!);
+  expect(screen.getByRole("dialog", { name: "Quick pitch" })).toHaveTextContent("HackMyWebsite");
+});

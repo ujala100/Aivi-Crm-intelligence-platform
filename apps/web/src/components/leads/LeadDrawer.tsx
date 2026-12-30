@@ -1,0 +1,11 @@
+import { formatInr, formatPhone, formatPlan } from "@/components/pipeline/format";
+import { WORKSPACE_LABELS } from "@/components/layout/workspaceLabels";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { LastCallCard } from "@/components/calls/LastCallCard";
+import type { Account } from "@/components/pipeline/types";
+
+export function LeadDrawer({ account, open, onOpenChange, onLogCall }: { account: Account | null; open: boolean; onOpenChange: (open: boolean) => void; onLogCall: (account: Account) => void }) {
+  const workspace = account?.workspace;
+  return <Sheet open={open} onOpenChange={onOpenChange}><SheetContent className="w-full gap-5 overflow-y-auto p-6 sm:max-w-xl"><SheetTitle>{account?.name ?? "Account details"}</SheetTitle><SheetDescription>{workspace ? WORKSPACE_LABELS[workspace].accountNoun : "Account overview"}</SheetDescription>{account && workspace && <><section className="grid gap-3 rounded-2xl border border-border/60 bg-background/50 p-4 sm:grid-cols-2"><div><p className="text-xs text-muted-foreground">Contact</p><p className="mt-1 font-medium">{account.primary_contact_name || "No contact"}</p><p className="mt-1 text-sm text-muted-foreground">{account.primary_contact_role || "Role not listed"}</p></div><div><p className="text-xs text-muted-foreground">Phone</p><p className="mt-1 font-medium">{formatPhone(account.primary_phone)}</p><p className="mt-1 text-sm text-muted-foreground">{account.primary_email || "Email not listed"}</p></div><div><p className="text-xs text-muted-foreground">Plan</p><p className="mt-1 font-medium">{formatPlan(workspace, account.pricing_slab)}</p></div><div><p className="text-xs text-muted-foreground">Deal value</p><p className="mt-1 font-medium">{formatInr(Number(account.deal_value_inr))}</p></div><div className="sm:col-span-2"><p className="text-xs text-muted-foreground">Location</p><p className="mt-1 font-medium">{[account.city, account.state_region].filter(Boolean).join(", ") || "Not listed"}</p></div></section><LastCallCard account={account} /><Button onClick={() => onLogCall(account)}>Log a call</Button></>}</SheetContent></Sheet>;
+}
