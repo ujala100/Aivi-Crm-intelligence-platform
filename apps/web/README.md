@@ -20,6 +20,18 @@ Pipeline and Leads work in two modes:
 
 In live mode the server filters, sorts, counts and decides which stage changes are allowed. Search for `TODO(Vinith)` to find what is hidden until the API supports it.
 
+## Admin actions on leads
+
+Only `admin` and `super_admin` see these. The server checks the role again.
+
+| Action | Where | What it does |
+| --- | --- | --- |
+| Archive | Lead cards and table rows | Hides one lead. The app can't bring it back |
+| Assign to rep | Leads, after selecting rows | Gives up to 500 leads to one active associate, all or none |
+| Reclaim stalled | Pipeline and Leads | Sends stalled leads in the whole workspace back to Stage 1 with no rep |
+
+Reclaim always uses the server's defaults, kept in `src/components/pipeline/reclaim.ts`: stages 2 to 4, more than 7 days without activity, and no future callback. The "up to" number in its dialog can be higher than the result, because the counts API can't leave out leads with a future callback or no rep.
+
 ## Checks
 
 Run these from the repo root:
