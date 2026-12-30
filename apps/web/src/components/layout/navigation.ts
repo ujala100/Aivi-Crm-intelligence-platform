@@ -32,6 +32,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "leads", label: "Leads", icon: ContactIcon },
   { id: "pipeline", label: "Pipeline", icon: KanbanIcon },
   { id: "demos", label: "Demos", icon: VideoIcon },
+  { id: "meetings", label: "Meetings", icon: CalendarClockIcon },
   { id: "deals", label: "Deals & MOU", icon: FileTextIcon, primaryAction: "upload_agreement" },
   { id: "attendance", label: "Attendance", icon: ClipboardCheckIcon },
   { id: "teams", label: "Teams", icon: UsersIcon, adminOnly: true },
