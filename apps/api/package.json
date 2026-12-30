@@ -5,6 +5,8 @@
   "type": "module",
   "main": "./dist/server.js",
   "scripts": {
+    "test:integration:guards": "node --test test/postgres/testDatabase.test.mjs test/postgres/guardPolicy.test.mjs test/postgres/guardedLease.test.mjs test/postgres/guardLifecycle.test.mjs",
+    "typecheck:integration:guards": "tsc -p test/postgres/tsconfig.json",
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
