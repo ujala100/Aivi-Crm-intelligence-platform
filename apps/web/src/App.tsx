@@ -13,6 +13,7 @@ import { UserQueryProvider } from "@/lib/UserQueryProvider";
 import { MessagePage } from "@/pages/MessagePage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { lazy, Suspense } from "react";
+import { LandingPage } from "@/pages/LandingPage";
 
 const DashboardPage = lazy(() =>
   import("@/components/dashboard/DashboardPage").then((module) => ({
@@ -38,8 +39,13 @@ function HomeRedirect() {
 export function AppRoutes() {
   return (
     <Routes>
-      <Route index element={<HomeRedirect />} />
-      <Route path="/:workspace" element={<AppShell />}>
+      <Route path="/landing" element={<LandingPage />} />
+      <Route path="/login" element={<SessionProvider><HomeRedirect /></SessionProvider>} />
+      <Route path="/" element={<SessionProvider><HomeRedirect /></SessionProvider>} />
+      <Route
+        path="/:workspace"
+        element={<SessionProvider><AppShell /></SessionProvider>}
+      >
         <Route index element={<Navigate to={DEFAULT_PAGE} replace />} />
         {/* To add your page, put <Route path="your-id" element={<YourPage />} /> here. */}
         <Route path="leads" element={<LeadsPage />} />
@@ -67,13 +73,11 @@ export function AppRoutes() {
 
 export function App() {
   return (
-    <SessionProvider>
-      <UserQueryProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
-        <Toaster />
-      </UserQueryProvider>
-    </SessionProvider>
+    <UserQueryProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+      <Toaster />
+    </UserQueryProvider>
   );
 }

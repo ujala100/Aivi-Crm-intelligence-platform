@@ -41,7 +41,7 @@ export function TopBar({ workspace, title, primaryAction, menuButtonRef, onOpenM
   };
 
   return (
-    <header className="flex min-h-topbar flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 md:flex-nowrap lg:px-7 lg:py-0">
+    <header className="crm-header flex min-h-topbar flex-wrap items-center gap-x-3 gap-y-2 border px-4 py-3 md:flex-nowrap lg:px-5 lg:py-2">
       <Button
         ref={menuButtonRef}
         variant="ghost"
@@ -52,7 +52,10 @@ export function TopBar({ workspace, title, primaryAction, menuButtonRef, onOpenM
       >
         <MenuIcon className="size-5" />
       </Button>
-      <h1 className="min-w-0 truncate text-lg font-semibold md:min-w-32 lg:min-w-44 lg:text-xl">{title}</h1>
+      <div className="min-w-0">
+        <p className="text-[11px] font-medium text-muted-foreground">{labels.productName} · CRM</p>
+        <h1 className="truncate text-base font-semibold">{title}</h1>
+      </div>
       <form role="search" onSubmit={handleSearch} className="relative order-last w-full md:order-none md:flex-1">
         <SearchIcon
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -64,7 +67,7 @@ export function TopBar({ workspace, title, primaryAction, menuButtonRef, onOpenM
           onChange={(event) => setSearch(event.target.value)}
           maxLength={120}
           aria-label="Search leads"
-          placeholder="Search leads"
+          placeholder="Search..."
           className="pl-9"
         />
       </form>

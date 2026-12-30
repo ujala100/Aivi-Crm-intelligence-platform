@@ -16,7 +16,7 @@ interface SidebarProps {
 }
 
 const itemClass =
-  "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0";
+  "side-link flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0";
 const idleClass = "text-sidebar-foreground hover:bg-accent";
 
 export function Sidebar({ workspace, pageId, onSignOut, onNavigate }: SidebarProps) {
@@ -39,17 +39,19 @@ export function Sidebar({ workspace, pageId, onSignOut, onNavigate }: SidebarPro
   );
 
   return (
-    <div className="flex h-full flex-col gap-5 overflow-y-auto bg-sidebar px-4 pt-8 pb-4">
+    <div className="flex h-full flex-col gap-5 overflow-y-auto px-3 pt-5 pb-4">
       <Link
         to={`/${workspace}/${DEFAULT_PAGE}`}
         onClick={onNavigate}
-        className="mx-auto rounded-md px-2 text-2xl font-medium tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="side-name mx-auto rounded-md px-2 text-xl font-bold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
+        <img src="/favicon.svg" width="26" height="26" alt="" className="inline-block" />
         Revenue <span className="text-primary">OS</span>
       </Link>
       <WorkspaceSwitcher workspace={workspace} pageId={pageId} onNavigate={onNavigate} />
-      <nav aria-label="Main">
-        <ul className="space-y-1">{items.filter((item) => item.placement !== "footer").map(renderItem)}</ul>
+      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto">
+        <p className="side-section">Work</p>
+        <ul className="space-y-0.5">{items.filter((item) => item.placement !== "footer").map(renderItem)}</ul>
       </nav>
       <div className="mt-auto space-y-3">
         <ul className="space-y-1">

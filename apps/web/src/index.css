@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@fontsource-variable/inter";
+@import "./experience.css";
 
 /* Design tokens. See DESIGN.md before adding a new colour. */
 :root {
@@ -106,4 +107,73 @@
   background-image:
     radial-gradient(60rem 32rem at 100% 0%, #ffe9f8 0%, transparent 65%),
     radial-gradient(48rem 32rem at 10% 90%, #efeaff 0%, transparent 65%);
+}
+
+.workspace-scene {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(at 14% 16%, rgb(147 197 253 / 28%) 0, transparent 50%),
+    radial-gradient(at 84% 14%, rgb(235 228 216 / 65%) 0, transparent 52%),
+    linear-gradient(135deg, #e7ecf2 0%, #d4dce6 100%);
+}
+
+.crm-sidebar {
+  width: 16.5rem;
+  margin: 14px 0 14px 14px;
+  height: calc(100dvh - 28px);
+  border: 1px solid rgb(255 255 255 / 72%);
+  border-radius: 22px;
+  background: rgb(255 255 255 / 58%);
+  box-shadow: 0 16px 40px rgb(15 23 42 / 8%), inset 0 1px rgb(255 255 255 / 85%);
+  backdrop-filter: blur(28px) saturate(180%);
+}
+
+.side-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.side-section {
+  padding: 12px 12px 5px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.side-link {
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.side-link[aria-current="page"] {
+  color: #fff;
+  background: linear-gradient(110deg, #285ce4, #7386f7);
+  box-shadow: 0 5px 16px rgb(39 79 198 / 28%);
+}
+
+.crm-header {
+  width: calc(100% - 28px);
+  margin: 14px auto 0;
+  border-color: rgb(255 255 255 / 72%);
+  border-radius: 22px;
+  background: rgb(255 255 255 / 58%);
+  box-shadow: 0 16px 40px rgb(15 23 42 / 7%), inset 0 1px rgb(255 255 255 / 85%);
+  backdrop-filter: blur(28px) saturate(180%);
+}
+
+.workspace-scene main {
+  min-height: 0;
+}
+
+@media (max-width: 1023px) {
+  .workspace-scene {
+    display: block;
+  }
 }

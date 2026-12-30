@@ -30,7 +30,7 @@ it("moves a card, updates both columns, and keeps the move after leaving the pag
   expect(column("1. Start").queryByText(CAMPUS_LEAD)).not.toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole("region", { name: "1. Start" })).toHaveFocus());
 
-  await user.click(screen.getByRole("link", { name: "Dashboard" }));
+  await user.click(screen.getByRole("link", { name: "Overview" }));
   await user.click(screen.getByRole("link", { name: "Pipeline" }));
   expect(column("4. Scheduling Demo").getByText(CAMPUS_LEAD)).toBeInTheDocument();
 });

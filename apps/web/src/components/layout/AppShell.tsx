@@ -64,8 +64,8 @@ export function AppShell() {
       >
         Skip to content
       </a>
-      <div className="flex min-h-dvh bg-sidebar">
-        <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 lg:block">
+      <div className="workspace-scene app-ambient-bg flex min-h-dvh">
+        <aside className="crm-sidebar sticky top-0 hidden h-dvh shrink-0 lg:block">
           <Sidebar {...sidebarProps} />
         </aside>
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -83,7 +83,7 @@ export function AppShell() {
             <Sidebar {...sidebarProps} onNavigate={() => setMenuOpen(false)} />
           </SheetContent>
         </Sheet>
-        <div className="flex min-w-0 flex-1 flex-col bg-background bg-page-glow shadow-sm lg:rounded-l-2xl lg:border-l">
+        <div className="flex min-w-0 flex-1 flex-col">
           <TopBar
             workspace={workspace}
             title={title}
@@ -92,7 +92,7 @@ export function AppShell() {
             onOpenMenu={() => setMenuOpen(true)}
           />
           {/* The key remounts the page on a workspace switch, so no state or data carries over. */}
-          <main key={workspace} id="main" tabIndex={-1} className="flex-1 p-4 outline-none lg:p-7">
+          <main key={workspace} id="main" tabIndex={-1} className="flex-1 overflow-y-auto p-4 outline-none lg:p-7">
             {canSeePage ? (
               <RolePreview key={pathname} workspace={workspace}><Outlet /></RolePreview>
             ) : (

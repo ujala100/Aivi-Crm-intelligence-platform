@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { onAuthStateChanged, signOut, type Auth, type User } from "firebase/auth";
 import { USER_ROLES, type UserRole } from "@aivi/shared";
 import { LoginPage } from "@/components/auth/LoginPage";
@@ -181,6 +181,8 @@ function FirebaseSession({ config, children }: { config: AuthConfig; children: R
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [config] = useState(() => readAuthConfig(import.meta.env));
+  const existing = useContext(SessionContext);
+  if (existing?.status === "signed_in") return children;
   if (MockAuthGate) {
     return <Suspense fallback={null}><MockAuthGate>{children}</MockAuthGate></Suspense>;
   }
