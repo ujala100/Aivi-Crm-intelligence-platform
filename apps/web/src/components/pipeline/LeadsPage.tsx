@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { isAdminRole } from "@/lib/access";
 import { useSignedInSession } from "@/lib/session";
+import { AccountsExportButton } from "./AccountsExportButton";
 import { getStates, sortAccounts } from "./filters";
 import { applyLeadFilters, NO_LEAD_FILTERS, type LeadFilterValues } from "./leadFilters";
 import { LeadsFilters } from "./LeadsFilters";
@@ -83,6 +84,7 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
   return (
     <div className="space-y-4">
       {isSample && <Badge variant="amber">Sample data: changes aren’t saved</Badge>}
+      <AccountsExportButton />
       <LeadsFilters
         workspace={workspace}
         values={filters}
@@ -100,8 +102,8 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
           <p role="status" className="mr-1 text-xs font-semibold tabular-nums">
             {selectedIds.size} selected
           </p>
-          {/* TODO(Vinith): connect to POST /accounts/bulk-assign, POST /accounts/reclaim and the CSV export. */}
-          {["Assign to rep", "Reclaim", "Export"].map((label, index) => (
+          {/* TODO(Vinith): connect to POST /accounts/bulk-assign and POST /accounts/reclaim. */}
+          {["Assign to rep", "Reclaim"].map((label, index) => (
             <Button key={label} size="sm" variant={index === 0 ? "default" : "outline"} disabled title="Coming soon">
               {label}
             </Button>

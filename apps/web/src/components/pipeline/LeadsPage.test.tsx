@@ -38,7 +38,7 @@ it("keeps a selection across pages and clears it when a filter changes", async (
   await user.click(screen.getByRole("checkbox", { name: `Select ${CLAY_FORT}` }));
   expect(screen.getByText("1 selected")).toBeInTheDocument();
   expect(selectPage()).toBePartiallyChecked();
-  for (const name of ["Assign to rep", "Reclaim", "Export"]) {
+  for (const name of ["Assign to rep", "Reclaim"]) {
     expect(screen.getByRole("button", { name })).toBeDisabled();
   }
 
@@ -61,6 +61,16 @@ it("gives associates no row selection or bulk actions", async () => {
   await openLeads("associate");
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   expect(bulkActions()).not.toBeInTheDocument();
+});
+
+it("shows admins an export button for the active workspace", () => {
+  renderApp({ role: "admin" }, "/hmw/leads");
+  expect(screen.getByRole("button", { name: "Export CSV" })).toBeInTheDocument();
+});
+
+it("does not show associates an export button", () => {
+  renderApp({ role: "associate" }, "/campus/leads");
+  expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
 });
 
 it("opens with the top bar's search, and can be cleared when nothing matches", async () => {
