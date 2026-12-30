@@ -84,16 +84,20 @@ export function TopBar({ workspace, title, primaryAction, menuButtonRef, onOpenM
             </DropdownMenuLabel>
           </DropdownMenuContent>
         </DropdownMenu>
-        {/* TODO(Priyanshi): open the matching modal, then remove `disabled`. */}
-        <Button
-            disabled={primaryAction !== "add_account"}
-            onClick={() => setIsAddLeadOpen(true)}
-            aria-label={action.label}
-            className="px-2.5 sm:px-4"
+        <span
+  title={primaryAction !== "add_account" ? "Coming soon" : undefined}
+  tabIndex={primaryAction !== "add_account" ? 0 : undefined}
 >
-          <action.icon />
-          <span className="hidden sm:inline">{action.label}</span>
-        </Button>
+  <Button
+    disabled={primaryAction !== "add_account"}
+    onClick={() => setIsAddLeadOpen(true)}
+    aria-label={action.label}
+    className="px-2.5 sm:px-4"
+  >
+    <action.icon />
+    <span className="hidden sm:inline">{action.label}</span>
+  </Button>
+</span>
         <span
           role="img"
           aria-label={`Signed in as ${user.fullName}`}
