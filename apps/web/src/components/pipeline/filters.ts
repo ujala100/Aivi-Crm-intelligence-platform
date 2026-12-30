@@ -1,4 +1,4 @@
-import { STAGES, type StageDefinition } from "@aivi/shared";
+import { STAGES, type StageCode, type StageDefinition } from "@aivi/shared";
 import { istDay } from "./format";
 import type { Account } from "./types";
 
@@ -42,8 +42,8 @@ export function isStalled(account: Account, now: Date): boolean {
 }
 
 /** From the proposal being sent until the deal is won. */
-export function isClosing(account: Account): boolean {
-  return account.stage >= 6 && account.stage <= 9;
+export function isClosingStage(stage: StageCode): boolean {
+  return stage >= 6 && stage <= 9;
 }
 
 /** The states these leads are in, for the State filter. */
@@ -75,7 +75,7 @@ export function applyQuickFilters(accounts: Account[], active: ReadonlySet<Quick
       (!active.has("due") || isDue(account, now)) &&
       (!active.has("stalled") || isStalled(account, now)) &&
       (!active.has("unassigned") || account.assigned_rep_uid === null) &&
-      (!active.has("closing") || isClosing(account))
+      (!active.has("closing") || isClosingStage(account.stage))
   );
 }
 

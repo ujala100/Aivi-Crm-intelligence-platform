@@ -1,6 +1,13 @@
 import { beforeAll, expect, it } from "vitest";
 import { fetchSampleAccounts } from "@/mocks/sampleAccounts";
-import { applyLeadFilters, getPageButtons, NO_LEAD_FILTERS, UNASSIGNED, type LeadFilterValues } from "./leadFilters";
+import {
+  applyLeadFilters,
+  getPageButtons,
+  NO_LEAD_FILTERS,
+  toSearchTerm,
+  UNASSIGNED,
+  type LeadFilterValues
+} from "./leadFilters";
 import type { Account } from "./types";
 
 const now = new Date("2026-12-26T06:00:00Z"); // 11:30 in India
@@ -63,4 +70,17 @@ it.each([
   [10, 10, [1, null, 8, 9, 10]]
 ])("on page %d of %d shows %j", (page, pageCount, expected) => {
   expect(getPageButtons(page, pageCount)).toEqual(expected);
+});
+
+it.each([
+  ["  clay fort ", "clay fort"],
+  ["cl", ""],
+  ["+91 90000 00123", "9000000123"],
+  ["919000000123", "9000000123"],
+  ["09000000123", "9000000123"],
+  ["90000 0", "900000"],
+  ["+91 9", ""],
+  ["---", "---"]
+])("sends the search %j as %j", (typed, sent) => {
+  expect(toSearchTerm(typed)).toBe(sent);
 });

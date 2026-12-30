@@ -50,10 +50,24 @@ function matchesCallback(account: Account, filter: CallbackFilter, now: Date): b
   return filter === "today" ? istDay(callback) === istDay(now) : callback > now;
 }
 
-/**
- * TODO(Vinith): send these to `GET /accounts` with the real data. The API has no state,
- * partner or contact-name filter yet, and it ignores searches shorter than 3 characters.
- */
+/** The API ignores shorter searches. */
+export const MIN_SEARCH_LENGTH = 3;
+
+/** What to send as the API's `q`, or "" when there is too little to search for. */
+export function toSearchTerm(search: string): string {
+  const text = search.trim();
+  // Phone numbers are stored as 10 digits, so drop the spaces, dashes and +91 people type.
+  const isPhone = /\d/.test(text) && /^[\d\s()+-]+$/.test(text);
+  const term = isPhone
+    ? text
+        .replace(/^\+\s*91/, "")
+        .replace(/\D/g, "")
+        .replace(/^(?:91|0)(?=\d{10}$)/, "")
+    : text;
+  return term.length >= MIN_SEARCH_LENGTH ? term : "";
+}
+
+/** Filters the sample leads. With real data the server does this. */
 export function applyLeadFilters(accounts: Account[], filters: LeadFilterValues, now: Date): Account[] {
   const { search, stage, state, partner, rep, callback } = filters;
   return applyBaseFilters(accounts, { ownerUid: rep === UNASSIGNED ? null : rep, state, partner }).filter(

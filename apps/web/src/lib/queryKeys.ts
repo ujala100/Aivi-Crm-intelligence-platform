@@ -1,4 +1,4 @@
-import type { Workspace } from "@aivi/shared";
+import type { StageCode, Workspace } from "@aivi/shared";
 import type { QueryParams } from "./apiClient";
 
 /**
@@ -15,6 +15,9 @@ export const queryKeys = {
   accounts: (uid: string, workspace: Workspace) => [...scope(uid, workspace), "accounts"] as const,
   accountList: (uid: string, workspace: Workspace, filters: QueryParams = {}) =>
     [...scope(uid, workspace), "accounts", "list", filters] as const,
+  /** One board column. Leave out the filters to match that column under any filters. */
+  stageAccounts: (uid: string, workspace: Workspace, stage: StageCode, filters: QueryParams = {}) =>
+    [...scope(uid, workspace), "accounts", "stage", stage, filters] as const,
   account: (uid: string, workspace: Workspace, accountId: string) =>
     [...scope(uid, workspace), "accounts", "detail", accountId] as const,
   stageCounts: (uid: string, workspace: Workspace, filters: QueryParams = {}) =>

@@ -17,12 +17,22 @@ export interface PipelineFilterValues {
 interface PipelineFiltersProps {
   values: PipelineFilterValues;
   onChange: (changes: Partial<PipelineFilterValues>) => void;
-  states: string[];
+  /** Undefined hides the State and Partner filters, which the API doesn't have. */
+  states: string[] | undefined;
   /** Counts shown on the chips. Undefined while loading. */
   counts: { due: number; stalled: number } | undefined;
+  sorts?: readonly Sort[];
+  dueLabel?: string;
 }
 
-export function PipelineFilters({ values, onChange, states, counts }: PipelineFiltersProps) {
+export function PipelineFilters({
+  values,
+  onChange,
+  states,
+  counts,
+  sorts = Object.keys(SORTS) as Sort[],
+  dueLabel = QUICK_FILTERS.due
+}: PipelineFiltersProps) {
   const chipCounts: Partial<Record<QuickFilter, number>> = counts ?? {};
 
   const toggleQuick = (filter: QuickFilter) => {
@@ -43,27 +53,31 @@ export function PipelineFilters({ values, onChange, states, counts }: PipelineFi
         <ToggleGroupItem value="everyone">Everyone</ToggleGroupItem>
         <ToggleGroupItem value="mine">My leads</ToggleGroupItem>
       </ToggleGroup>
-      <FilterSelect
-        label="State"
-        value={values.state}
-        options={states.map((state) => ({ value: state, label: state }))}
-        onChange={(state) => onChange({ state })}
-      />
-      <FilterSelect
-        label="Partner"
-        value={values.partner}
-        options={CHANNEL_PARTNERS.map((partner) => ({ value: partner, label: partner }))}
-        onChange={(partner) => onChange({ partner })}
-      />
+      {states && (
+        <>
+          <FilterSelect
+            label="State"
+            value={values.state}
+            options={states.map((state) => ({ value: state, label: state }))}
+            onChange={(state) => onChange({ state })}
+          />
+          <FilterSelect
+            label="Partner"
+            value={values.partner}
+            options={CHANNEL_PARTNERS.map((partner) => ({ value: partner, label: partner }))}
+            onChange={(partner) => onChange({ partner })}
+          />
+        </>
+      )}
       <Select value={values.sort} onValueChange={(sort) => onChange({ sort: sort as Sort })}>
         <SelectTrigger aria-label="Sort by" className="text-xs md:ml-auto">
           <ArrowDownWideNarrowIcon className="size-4 text-muted-foreground" aria-hidden />
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {Object.entries(SORTS).map(([value, label]) => (
-            <SelectItem key={value} value={value}>
-              {label}
+          {sorts.map((sort) => (
+            <SelectItem key={sort} value={sort}>
+              {SORTS[sort]}
             </SelectItem>
           ))}
         </SelectContent>
@@ -83,7 +97,7 @@ export function PipelineFilters({ values, onChange, states, counts }: PipelineFi
                 active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-accent"
               )}
             >
-              {label}
+              {filter === "due" ? dueLabel : label}
               {count !== undefined && (
                 <span className={cn("tabular-nums", active ? "" : "text-destructive")}>{count}</span>
               )}

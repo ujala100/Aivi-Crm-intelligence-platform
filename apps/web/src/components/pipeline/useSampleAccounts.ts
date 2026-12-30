@@ -10,14 +10,8 @@ interface AccountsData {
   reps: readonly Rep[];
 }
 
-/**
- * The only place the pipeline and leads screens get data from.
- *
- * TODO(Vinith): to use the real API, load `GET /accounts` here and send stage changes to
- * `POST /accounts/:id/transition`. The server decides which moves are allowed, so handle
- * its 403, 409 and 422 answers instead of repeating its rules. Then remove `isSample`.
- */
-export function useAccounts(workspace: Workspace) {
+/** Invented leads for sample mode. Live mode uses `useLiveAccounts.ts`. */
+export function useSampleAccounts(workspace: Workspace, { enabled = true } = {}) {
   const { user } = useSignedInSession();
   const queryClient = useQueryClient();
   const { uid } = user;
@@ -25,9 +19,14 @@ export function useAccounts(workspace: Workspace) {
   const query = useQuery({
     queryKey: queryKeys.accountList(uid, workspace),
     queryFn: async (): Promise<AccountsData> => {
-      const { fetchSampleAccounts, SAMPLE_REPS } = await import("@/mocks/sampleAccounts");
-      return { accounts: await fetchSampleAccounts(user, workspace), reps: SAMPLE_REPS };
+      // Same check as `isSampleMode`, written out so production builds drop this import.
+      if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_AUTH === "true") {
+        const { fetchSampleAccounts, SAMPLE_REPS } = await import("@/mocks/sampleAccounts");
+        return { accounts: await fetchSampleAccounts(user, workspace), reps: SAMPLE_REPS };
+      }
+      throw new Error("Sample leads exist only in sample mode.");
     },
+    enabled,
     // Stage changes live only in this cache, so a refetch would undo them.
     staleTime: Infinity,
     gcTime: Infinity
@@ -54,7 +53,6 @@ export function useAccounts(workspace: Workspace) {
     data: query.data,
     isError: query.isError,
     retry: query.refetch,
-    moveToStage,
-    isSample: true
+    moveToStage
   };
 }

@@ -58,7 +58,7 @@ export function formatPlan(workspace: Workspace, pricingSlab: string | null): st
 }
 
 export function formatRep(repNames: ReadonlyMap<string, string>, uid: string | null): string {
-  return uid ? (repNames.get(uid) ?? "Unknown rep") : "Unassigned";
+  return uid ? (repNames.get(uid) ?? "Another rep") : "Unassigned";
 }
 
 /** Short time since something happened: Just now, 5h ago, 3d ago. */

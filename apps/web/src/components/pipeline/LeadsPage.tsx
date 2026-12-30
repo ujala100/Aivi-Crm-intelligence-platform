@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { useCurrentWorkspace } from "@/components/layout/useCurrentWorkspace";
 import { Badge } from "@/components/ui/badge";
@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { isAdminRole } from "@/lib/access";
 import { useSignedInSession } from "@/lib/session";
-import { getStates, sortAccounts } from "./filters";
-import { applyLeadFilters, NO_LEAD_FILTERS, type LeadFilterValues } from "./leadFilters";
+import { NO_LEAD_FILTERS, type LeadFilterValues } from "./leadFilters";
 import { LeadsFilters } from "./LeadsFilters";
 import { LeadsTable, SELECT_PAGE_ID } from "./LeadsTable";
 import { Pagination } from "./Pagination";
-import { useAccounts } from "./useAccounts";
+import { LoadError, NoLeads, NoMatches, RefreshError } from "./StatusCards";
+import { useLeadsPage } from "./useLeadsPage";
 
 const PAGE_SIZE = 10;
 const NONE: ReadonlySet<string> = new Set();
@@ -26,24 +26,23 @@ export function LeadsPage() {
 function LeadsView({ initialSearch }: { initialSearch: string }) {
   const workspace = useCurrentWorkspace();
   const { user } = useSignedInSession();
-  const { data, isError, retry, isSample } = useAccounts(workspace);
   const [filters, setFilters] = useState<LeadFilterValues>({ ...NO_LEAD_FILTERS, search: initialSearch });
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState(NONE);
   const canUseBulkActions = isAdminRole(user.role);
 
-  const { leads, now } = useMemo(() => {
-    const now = new Date();
-    return { now, leads: data && sortAccounts(applyLeadFilters(data.accounts, filters, now), "recently_active") };
-  }, [data, filters]);
-
-  const states = useMemo(() => getStates(data?.accounts ?? []), [data]);
-  const repNames = useMemo(() => new Map(data?.reps.map((rep) => [rep.uid, rep.fullName])), [data]);
-  // Associates see only their own leads, so don't offer other reps.
-  const reps = useMemo(
-    () => (data?.reps ?? []).filter((rep) => data?.accounts.some((account) => account.assigned_rep_uid === rep.uid)),
-    [data]
+  const { isSample, accounts, total, repNames, reps, states, now, error, retry } = useLeadsPage(
+    workspace,
+    filters,
+    page,
+    PAGE_SIZE
   );
+
+  // The last page can disappear when leads are moved or archived.
+  const pageCount = Math.max(1, Math.ceil((total ?? 0) / PAGE_SIZE));
+  if (total !== undefined && page > pageCount) setPage(pageCount);
+
+  const isFiltered = Object.values(filters).some((value) => value !== null && value !== "");
 
   const changeFilters = (changes: Partial<LeadFilterValues>) => {
     setFilters((current) => ({ ...current, ...changes }));
@@ -69,27 +68,17 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
     document.getElementById(SELECT_PAGE_ID)?.focus();
   };
 
-  if (isError) {
-    return (
-      <Card role="alert" className="px-6 py-16 text-center">
-        <h2 className="text-lg font-semibold">The leads didn’t load</h2>
-        <Button className="mt-4" onClick={() => void retry()}>
-          Try again
-        </Button>
-      </Card>
-    );
-  }
-
   return (
     <div className="space-y-4">
       {isSample && <Badge variant="amber">Sample data: changes aren’t saved</Badge>}
+      {error && accounts && <RefreshError message={error} onRetry={retry} />}
       <LeadsFilters
         workspace={workspace}
         values={filters}
         onChange={changeFilters}
         states={states}
         reps={reps}
-        resultCount={leads?.length}
+        resultCount={total}
       />
       {canUseBulkActions && selectedIds.size > 0 && (
         <div
@@ -111,23 +100,26 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
           </Button>
         </div>
       )}
-      {leads?.length === 0 ? (
-        <Card className="px-6 py-16 text-center">
-          <h2 className="text-lg font-semibold">No leads match these filters</h2>
-          <Button variant="outline" className="mt-4" onClick={() => changeFilters(NO_LEAD_FILTERS)}>
-            Clear filters
-          </Button>
-        </Card>
+      {error && !accounts ? (
+        <LoadError title="The leads didn’t load" message={error} onRetry={retry} />
+      ) : total === 0 ? (
+        isFiltered ? (
+          <NoMatches onClear={() => changeFilters(NO_LEAD_FILTERS)} />
+        ) : (
+          <NoLeads />
+        )
       ) : (
         <Card className="overflow-hidden">
           <LeadsTable
             workspace={workspace}
-            accounts={leads?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)}
+            accounts={accounts}
             repNames={repNames}
             now={now}
             selection={canUseBulkActions ? { ids: selectedIds, onChange: changeSelection } : undefined}
           />
-          {leads && <Pagination page={page} pageSize={PAGE_SIZE} total={leads.length} onPageChange={setPage} />}
+          {total !== undefined && (
+            <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+          )}
         </Card>
       )}
     </div>
