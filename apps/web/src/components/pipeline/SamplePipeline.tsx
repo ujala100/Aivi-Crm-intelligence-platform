@@ -22,6 +22,7 @@ import { formatRep } from "./format";
 import { LeadCard } from "./LeadCard";
 import { PipelineBoard } from "./PipelineBoard";
 import { PipelineFilters, type PipelineFilterValues } from "./PipelineFilters";
+import { ReclaimButton } from "./ReclaimButton";
 import { ColumnSkeleton, EmptyColumn, StageColumn, stageColumnId } from "./StageColumn";
 import { LoadError, NoMatches } from "./StatusCards";
 import { SummaryCards } from "./SummaryCards";
@@ -43,6 +44,7 @@ export function SamplePipeline() {
   const { user } = useSignedInSession();
   const { accounts, isError, retry, moveToStage } = useSampleAccounts(workspace);
   const { repNames } = useTeam(workspace);
+  const isAdmin = isAdminRole(user.role);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [archiving, setArchiving] = useState<Account | null>(null);
 
@@ -88,6 +90,7 @@ export function SamplePipeline() {
         onChange={(changes) => setFilters((current) => ({ ...current, ...changes }))}
         states={states}
         counts={view?.summary}
+        action={isAdmin && <ReclaimButton workspace={workspace} />}
       />
       {view?.visible.length === 0 ? (
         <NoMatches onClear={() => setFilters(NO_FILTERS)} />
@@ -111,7 +114,7 @@ export function SamplePipeline() {
                     repName={formatRep(repNames, account.assigned_rep_uid)}
                     now={view!.now}
                     onStageChange={handleStageChange}
-                    onArchive={isAdminRole(user.role) ? setArchiving : undefined}
+                    onArchive={isAdmin ? setArchiving : undefined}
                   />
                 ))}
               </StageColumn>

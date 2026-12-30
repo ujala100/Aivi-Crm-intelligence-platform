@@ -1,8 +1,9 @@
-import { STAGES, type StageCode, type Workspace } from "@aivi/shared";
+import { reclaimStalledSchema, STAGES, type StageCode, type Workspace } from "@aivi/shared";
 import { vi } from "vitest";
 import type { Account, TeamMember } from "@/components/pipeline/types";
 
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const BASE_URL = "http://api.invalid/api/crm";
 
 export function makeAccount(id: number, changes: Partial<Account> = {}): Account {
@@ -49,6 +50,11 @@ export function makeAccount(id: number, changes: Partial<Account> = {}): Account
     ...changes
   };
 }
+
+const isStale = (row: Account, days: number) => Date.now() - new Date(row.last_activity_at).getTime() > days * DAY;
+
+/** For `last_activity_at` and `next_callback_at`. */
+export const daysFromNow = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 
 export interface FakeRequest {
   method: string;
@@ -111,6 +117,7 @@ export function startFakeApi(accounts: Account[]) {
           (row.assigned_rep_uid ?? "unassigned") === query.assigned_rep_uid) &&
         (query.callback_due !== "overdue" ||
           (row.next_callback_at !== null && new Date(row.next_callback_at) < new Date())) &&
+        (query.rotting !== "true" || (row.stage >= 1 && row.stage <= 9 && isStale(row, 7))) &&
         (query.q === undefined || row.name.toLowerCase().includes(query.q.toLowerCase()))
     );
 
@@ -144,6 +151,22 @@ export function startFakeApi(accounts: Account[]) {
       if (api.accounts.filter(isChosen).length !== account_ids.length) return fail(SOME_ARCHIVED);
       api.accounts = api.accounts.map((row) => (isChosen(row) ? { ...row, assigned_rep_uid } : row));
       return ok({ assignedCount: account_ids.length, assignedRepUid: assigned_rep_uid });
+    }
+    if (method === "POST" && path === "/accounts/reclaim") {
+      const rules = reclaimStalledSchema.parse(body);
+      const chosen = api.accounts.filter(
+        (row) =>
+          row.workspace === rules.workspace &&
+          rules.stages.includes(row.stage) &&
+          row.assigned_rep_uid !== null &&
+          isStale(row, rules.stale_days) &&
+          (!rules.skip_future_callbacks || !row.next_callback_at || new Date(row.next_callback_at) <= new Date())
+      );
+      const last_activity_at = new Date().toISOString();
+      api.accounts = api.accounts.map((row) =>
+        chosen.includes(row) ? { ...row, stage: 1, assigned_rep_uid: null, last_activity_at } : row
+      );
+      return ok({ reclaimedCount: chosen.length, accountIds: chosen.map((row) => Number(row.account_id)) });
     }
     const archivedId = /^\/accounts\/(\d+)$/.exec(path)?.[1];
     if (method === "DELETE" && archivedId) {

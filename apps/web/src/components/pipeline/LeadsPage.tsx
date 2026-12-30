@@ -14,6 +14,7 @@ import { LeadsFilters } from "./LeadsFilters";
 import { LeadsTable } from "./LeadsTable";
 import { Pagination } from "./Pagination";
 import { LoadError, NoLeads, NoMatches, RefreshError } from "./StatusCards";
+import { ReclaimButton } from "./ReclaimButton";
 import type { Account } from "./types";
 import { useLeadsPage } from "./useLeadsPage";
 import { useTeam } from "./useTeam";
@@ -87,6 +88,7 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
         states={states}
         reps={reps}
         resultCount={total}
+        action={isAdmin && <ReclaimButton workspace={workspace} />}
       />
       {isAdmin && selectedIds.size > 0 && (
         <div
@@ -100,12 +102,10 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
           <Button id={ASSIGN_BUTTON_ID} size="sm" onClick={() => setAssigning(true)}>
             Assign to rep
           </Button>
-          {/* TODO(Vinith): connect to POST /accounts/reclaim and the CSV export. */}
-          {["Reclaim", "Export"].map((label) => (
-            <Button key={label} size="sm" variant="outline" disabled title="Coming soon">
-              {label}
-            </Button>
-          ))}
+          {/* TODO(Vinith): connect to the CSV export. */}
+          <Button size="sm" variant="outline" disabled title="Coming soon">
+            Export
+          </Button>
           <Button variant="link" size="sm" className="ml-auto px-0" onClick={clearSelection}>
             Clear selection
           </Button>

@@ -14,6 +14,7 @@ import { UNASSIGNED } from "./leadFilters";
 import { LiveStageColumn } from "./LiveStageColumn";
 import { PipelineBoard } from "./PipelineBoard";
 import { PipelineFilters, type PipelineFilterValues } from "./PipelineFilters";
+import { ReclaimButton } from "./ReclaimButton";
 import { stageColumnId } from "./StageColumn";
 import { StageChangeDialog } from "./StageChangeDialog";
 import { LoadError, NoLeads, NoMatches, RefreshError } from "./StatusCards";
@@ -62,6 +63,7 @@ export function LivePipeline() {
   const workspace = useCurrentWorkspace();
   const { user } = useSignedInSession();
   const { repNames } = useTeam(workspace);
+  const isAdmin = isAdminRole(user.role);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [asking, setAsking] = useState<{ account: Account; stage: 0 | 5; error?: string } | null>(null);
   const [archiving, setArchiving] = useState<Account | null>(null);
@@ -163,6 +165,7 @@ export function LivePipeline() {
         onChange={(changes) => setFilters((current) => changeFilters(current, changes))}
         states={undefined}
         counts={summary}
+        action={isAdmin && <ReclaimButton workspace={workspace} />}
         sorts={LIVE_SORTS}
         dueLabel="Overdue"
       />
@@ -188,7 +191,7 @@ export function LivePipeline() {
                     now={now}
                     saving={savingIds.has(account.account_id)}
                     onStageChange={handleStageChange}
-                    onArchive={isAdminRole(user.role) ? setArchiving : undefined}
+                    onArchive={isAdmin ? setArchiving : undefined}
                   />
                 )}
               />

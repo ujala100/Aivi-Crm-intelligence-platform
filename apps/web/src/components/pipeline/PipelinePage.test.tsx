@@ -66,6 +66,22 @@ it("shows archive to admins only", async () => {
   expect(screen.queryByRole("button", { name: /^Archive/ })).not.toBeInTheDocument();
 });
 
+it("reclaims sample leads by the server's rules, whatever the board is filtered to", async () => {
+  renderApp({ role: "admin" }, "/campus/pipeline");
+  await screen.findByText(CAMPUS_LEAD);
+  await user.click(screen.getByRole("button", { name: "Closing stages" }));
+  await user.click(screen.getByRole("button", { name: "Reclaim stalled" }));
+  // Two leads are stalled in stages 2 to 4, but one of them has a future callback.
+  expect(screen.getByRole("dialog")).toHaveTextContent("Up to 2 leads");
+  await user.click(screen.getByRole("button", { name: "Reclaim leads" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+  await user.click(screen.getByRole("button", { name: "Closing stages" }));
+  const card = within(column("1. Start").getByText("Lotus Lake Institute of Engineering").closest("li")!);
+  expect(card.getByText("Unassigned")).toBeInTheDocument();
+  expect(column("3. Email Sent").getByText("Golden Sand Institute of Science")).toBeInTheDocument();
+});
+
 it("archives a sample lead after asking, and it is gone from Leads too", async () => {
   renderApp({ role: "admin" }, "/campus/pipeline");
   await screen.findByText(CAMPUS_LEAD);

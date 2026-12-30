@@ -40,9 +40,7 @@ it("keeps a selection across pages and clears it when a filter changes", async (
   await user.click(screen.getByRole("checkbox", { name: `Select ${CLAY_FORT}` }));
   expect(screen.getByText("1 selected")).toBeInTheDocument();
   expect(selectPage()).toBePartiallyChecked();
-  for (const name of ["Reclaim", "Export"]) {
-    expect(screen.getByRole("button", { name })).toBeDisabled();
-  }
+  expect(screen.getByRole("button", { name: "Export" })).toBeDisabled();
 
   await user.click(screen.getByRole("button", { name: "Next" }));
   await user.click(selectPage());

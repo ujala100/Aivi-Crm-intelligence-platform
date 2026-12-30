@@ -1,10 +1,11 @@
-import { bulkAssignSchema } from "@aivi/shared";
+import { bulkAssignSchema, reclaimStalledSchema } from "@aivi/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hold, makeAccount, startFakeApi } from "@/test/fakeApi";
+import { daysFromNow, hold, makeAccount, startFakeApi } from "@/test/fakeApi";
 import { renderApp } from "@/test/renderApp";
+import { RECLAIM_RULES } from "./reclaim";
 import { MAX_ASSIGN } from "./useLeadActions";
 
 const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
@@ -217,5 +218,138 @@ describe("Bulk Assign", () => {
     const ids = (length: number) => ({ account_ids: Array.from({ length }, (_, i) => i + 1), assigned_rep_uid: "r1" });
     expect(bulkAssignSchema.safeParse(ids(MAX_ASSIGN)).success).toBe(true);
     expect(bulkAssignSchema.safeParse(ids(MAX_ASSIGN + 1)).success).toBe(false);
+  });
+});
+
+describe("Reclaim", () => {
+  const PATH = "/accounts/reclaim";
+  const old = { last_activity_at: daysFromNow(-10), assigned_rep_uid: "r1" };
+
+  /** Only leads 1 and 2 can be reclaimed. Lead 3 has a future callback. */
+  const leads = (workspace: "campus" | "hmw" = "campus") =>
+    [
+      makeAccount(1, { ...old, stage: 2 }),
+      makeAccount(2, { ...old, stage: 4, next_callback_at: daysFromNow(-1) }),
+      makeAccount(3, { ...old, stage: 3, next_callback_at: daysFromNow(2) }),
+      makeAccount(4, { ...old, stage: 8 }),
+      makeAccount(5, { stage: 2, assigned_rep_uid: "r2" })
+    ].map((lead) => ({ ...lead, workspace }));
+
+  const openReclaim = async () => {
+    await click("Reclaim stalled");
+    await waitFor(() => expect(dialog()).toHaveTextContent(/Up to \d+ leads?/));
+  };
+
+  it.each(["pipeline", "leads"] as const)("is hidden from associates on %s", async (page) => {
+    startFakeApi([makeAccount(1)]);
+    await open(page, "associate");
+    expect(screen.queryByRole("button", { name: /reclaim/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["campus", "pipeline"],
+    ["campus", "leads"],
+    ["hmw", "pipeline"],
+    ["hmw", "leads"]
+  ] as const)("says exactly what it will do, then does it, in %s on %s", async (workspace, page) => {
+    const success = vi.spyOn(toast, "success");
+    const other = workspace === "campus" ? "hmw" : "campus";
+    const api = startFakeApi([...leads(workspace), makeAccount(6, { ...old, stage: 2, workspace: other })]);
+    await open(page, "super_admin", workspace);
+    await openReclaim();
+    const text = dialog()!.textContent;
+    expect(text).toContain("They go back to 1. Start with no rep");
+    expect(text).toContain("2. Follow-up, 3. Email Sent, 4. Scheduling Demo");
+    expect(text).toContain("More than 7 days");
+    expect(text).toContain("Leads with a future callback");
+    expect(text).toContain("Up to 3 leads");
+    expect(text).toContain(workspace === "campus" ? "All of Campus OS" : "All of HackMyWebsite");
+    if (workspace === "hmw") expect(text).not.toMatch(/campus|college|universit|student|tpo|dean/i);
+
+    await click("Reclaim leads");
+    await waitFor(() => expect(success).toHaveBeenCalledWith("2 leads reclaimed"));
+    expect(api.sent(PATH).map(({ body }) => body)).toEqual([
+      { workspace, stages: [2, 3, 4], stale_days: 7, skip_future_callbacks: true }
+    ]);
+    if (page === "pipeline") {
+      expect(await column("1. Start").findByText("Lead 1")).toBeInTheDocument();
+      expect(column("4. Scheduling Demo").getByText("No leads")).toBeInTheDocument();
+      expect(column("3. Email Sent").getByText("Lead 3")).toBeInTheDocument();
+    } else {
+      const row = within(screen.getByRole("row", { name: /Lead 1/ }));
+      expect(row.getByText("1. Start")).toBeInTheDocument();
+      expect(row.getByText("Unassigned")).toBeInTheDocument();
+    }
+    await waitFor(() => expect(screen.getByRole("button", { name: "Reclaim stalled" })).toHaveFocus());
+  });
+
+  it("counts the whole workspace when the board is filtered", async () => {
+    const api = startFakeApi([...leads(), makeAccount(6, { ...old, stage: 3, assigned_rep_uid: "u1" })]);
+    await open("pipeline");
+    await user.click(screen.getByRole("radio", { name: "My leads" }));
+    await click(/^Overdue/);
+    await waitFor(() => expect(screen.queryByText("Lead 1")).not.toBeInTheDocument());
+    api.forget();
+    await openReclaim();
+    // Leads 1, 2, 3 and 6. "My leads" alone would give 1, and "Overdue" would give none.
+    expect(dialog()).toHaveTextContent("Up to 4 leads");
+    for (const { query } of api.sent("/accounts/stage-counts")) {
+      expect(query).toEqual({ workspace: "campus", rotting: "true" });
+    }
+  });
+
+  it("counts the whole workspace when the table is filtered", async () => {
+    const api = startFakeApi(leads());
+    await open("leads");
+    await user.click(screen.getByRole("combobox", { name: "Stage" }));
+    await user.click(screen.getByRole("option", { name: "8. MOU Signed" }));
+    await waitFor(() => expect(rowNames()).toEqual(["Lead 4"]));
+    await openReclaim();
+    expect(dialog()).toHaveTextContent("Up to 3 leads");
+    expect(api.sent("/accounts/stage-counts").map(({ query }) => query)).toEqual([
+      { workspace: "campus", rotting: "true" }
+    ]);
+  });
+
+  it("sends nothing when cancelled, or when no lead matches", async () => {
+    const api = startFakeApi([makeAccount(1, { stage: 2, assigned_rep_uid: "r1" })]);
+    await open("leads");
+    await click("Reclaim stalled");
+    expect(await screen.findByText("No leads right now")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reclaim leads" })).toBeDisabled();
+    await click("Cancel");
+    expect(dialog()).not.toBeInTheDocument();
+    expect(api.sent(PATH)).toHaveLength(0);
+  });
+
+  it("says so when the server found nothing to reclaim", async () => {
+    const info = vi.spyOn(toast, "info");
+    startFakeApi([makeAccount(1, { ...old, stage: 3, next_callback_at: daysFromNow(2) })]);
+    await open("leads");
+    await openReclaim();
+    await click("Reclaim leads");
+    await waitFor(() => expect(info).toHaveBeenCalledWith("No leads needed reclaiming"));
+  });
+
+  it("shows the server's message when counting or reclaiming fails", async () => {
+    const busy = { status: 429, code: "RATE_LIMITED", message: "Too many API requests. Please slow down." };
+    const api = startFakeApi(leads());
+    await open("leads");
+    api.failWhen = ({ path }) => (path === "/accounts/stage-counts" ? busy : undefined);
+    await click("Reclaim stalled");
+    expect(await screen.findByRole("alert")).toHaveTextContent(busy.message);
+    expect(screen.getByRole("button", { name: "Reclaim leads" })).toBeDisabled();
+
+    api.failWhen = ({ path }) => (path === PATH ? busy : undefined);
+    await click("Try again");
+    await waitFor(() => expect(dialog()).toHaveTextContent("Up to 3 leads"));
+    await click("Reclaim leads");
+    expect(await screen.findByRole("alert")).toHaveTextContent(busy.message);
+    expect(dialog()).toBeInTheDocument();
+  });
+
+  it("uses the server's defaults", () => {
+    const { workspace: _workspace, ...defaults } = reclaimStalledSchema.parse({ workspace: "campus" });
+    expect(RECLAIM_RULES).toEqual(defaults);
   });
 });

@@ -3,6 +3,7 @@ import { getStageKey, type StageCode, type Workspace } from "@aivi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSignedInSession } from "@/lib/session";
+import { canReclaim } from "./reclaim";
 import type { Account } from "./types";
 import type { LeadActions } from "./useLeadActions";
 
@@ -38,6 +39,25 @@ export function useSampleActions(workspace: Workspace): LeadActions {
         )
       );
       return accountIds.length;
+    },
+    reclaim: async () => {
+      const now = new Date();
+      let count = 0;
+      change((accounts) =>
+        accounts.map((account) => {
+          if (!canReclaim(account, now)) return account;
+          count += 1;
+          return {
+            ...account,
+            stage: 1,
+            stage_key: getStageKey(1),
+            assigned_rep_uid: null,
+            claimed_at: null,
+            last_activity_at: now.toISOString()
+          };
+        })
+      );
+      return count;
     }
   };
 }

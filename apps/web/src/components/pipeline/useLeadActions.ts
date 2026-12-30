@@ -4,6 +4,7 @@ import { ApiError, useApiClient, type ApiResult } from "@/lib/apiClient";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSignedInSession } from "@/lib/session";
 import { isSampleMode } from "./dataMode";
+import { RECLAIM_RULES } from "./reclaim";
 import type { Account } from "./types";
 import { useSampleActions } from "./useSampleAccounts";
 
@@ -18,6 +19,8 @@ export interface LeadActions {
   archive: (account: Account) => Promise<void>;
   /** Gives the leads to one rep, all or none. Returns how many were assigned. */
   assign: (accountIds: string[], repUid: string) => Promise<number>;
+  /** Applies `RECLAIM_RULES` to the whole workspace. Returns how many were reclaimed. */
+  reclaim: () => Promise<number>;
 }
 
 /** True when a lead was already archived, so the screen was out of date. */
@@ -63,6 +66,13 @@ function useLiveActions(workspace: Workspace): LeadActions {
       );
       await refreshAll();
       return assignedCount;
+    },
+    reclaim: async () => {
+      const { reclaimedCount } = await send(
+        api.post<{ reclaimedCount: number }>("/accounts/reclaim", { workspace, ...RECLAIM_RULES })
+      );
+      await refreshAll();
+      return reclaimedCount;
     }
   };
 }
