@@ -82,7 +82,7 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
 
   return (
     <div className="space-y-4">
-      {isSample && <Badge variant="amber">Sample data: changes aren’t saved</Badge>}
+      {isSample && <Badge variant="amber">Sample data · TODO(api) · changes aren’t saved</Badge>}
       <LeadsFilters
         workspace={workspace}
         values={filters}

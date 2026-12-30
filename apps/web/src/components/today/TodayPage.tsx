@@ -1,5 +1,6 @@
 import { STAGES } from "@aivi/shared";
 import { useState } from "react";
+import { WORKSPACE_LABELS } from "@/components/layout/workspaceLabels";
 import { useCurrentWorkspace } from "@/components/layout/useCurrentWorkspace";
 
 const queue = [
@@ -18,7 +19,7 @@ export function TodayPage() {
         <p className="text-sm text-muted-foreground">Your daily workspace</p>
         <h2 className="mt-1 text-2xl font-semibold">Today</h2>
       </header>
-      <p className="w-fit rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">Sample data · {workspace === "campus" ? "Campus OS" : "HackMyWebsite"}</p>
+      <p className="w-fit rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">Sample data · TODO(api) · {WORKSPACE_LABELS[workspace].productName}</p>
       <section className="rounded-2xl border border-border/60 bg-card/60 p-5 shadow-sm backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="font-semibold">Follow-up queue</h2><p className="mt-1 text-sm text-muted-foreground">A sample view of the work planned for your day.</p></div>

@@ -89,7 +89,7 @@ export function AttendanceDashboard({ getAccessToken, apiBaseUrl = "" }: Attenda
       <header className="attendance-dashboard__header">
         <div>
           <p className="attendance-dashboard__eyebrow">Team operations</p>
-          <h1 id="attendance-dashboard-title">Attendance</h1>
+          <h2 id="attendance-dashboard-title">Attendance report</h2>
           <p className="attendance-dashboard__subheading">Daily sign-in and shift activity · IST</p>
         </div>
         <button className="attendance-dashboard__export" onClick={() => void exportCsv()} disabled={exporting || loading}>

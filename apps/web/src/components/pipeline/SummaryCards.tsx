@@ -43,7 +43,7 @@ function SummaryCard({ label, value, icon: Icon, iconClass, highlight = false }:
         </span>
       </div>
       {value === undefined ? (
-        <Skeleton className={cn("h-9 w-24", highlight && "bg-white/30")} />
+        <Skeleton className={cn("h-9 w-24", highlight && "bg-primary-foreground/30")} />
       ) : (
         <p className="relative text-xl font-semibold tabular-nums lg:text-3xl">{value}</p>
       )}
@@ -60,19 +60,19 @@ export function SummaryCards({ summary }: { summary: PipelineSummary | undefined
         label="Total leads"
         value={count(summary?.total)}
         icon={Building2Icon}
-        iconClass="bg-white text-primary"
+        iconClass="bg-primary-foreground text-primary"
       />
       <SummaryCard
         label="Due today & overdue"
         value={count(summary?.due)}
         icon={CalendarClockIcon}
-        iconClass="bg-amber-100 text-amber-800"
+        iconClass="bg-secondary text-secondary-foreground"
       />
       <SummaryCard
         label="Stalled over 7 days"
         value={count(summary?.stalled)}
         icon={HourglassIcon}
-        iconClass="bg-red-100 text-red-700"
+        iconClass="bg-destructive/10 text-destructive"
       />
       <SummaryCard
         label="Open pipeline"

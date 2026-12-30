@@ -42,7 +42,7 @@ export function StageColumn({ stage, workspace, accounts, renderCard }: StageCol
             <span className="font-medium">{formatInr(sumDealValue(accounts))}</span>
           </p>
         ) : (
-          <Skeleton className="h-4 w-20 bg-white/70" />
+          <Skeleton className="h-4 w-20 bg-primary/10" />
         )}
       </header>
       <ul className="scrollbar-slim relative space-y-2.5 overflow-y-auto px-2 pb-2">
@@ -50,11 +50,11 @@ export function StageColumn({ stage, workspace, accounts, renderCard }: StageCol
           accounts.length > 0 ? (
             accounts.map(renderCard)
           ) : (
-            <li className="rounded-lg bg-white/60 px-3 py-6 text-center text-xs text-slate-600">No leads</li>
+            <li className="rounded-lg border border-border/50 bg-card/50 px-3 py-6 text-center text-xs text-muted-foreground">No leads</li>
           )
         ) : (
           <li>
-            <Skeleton className="h-80 rounded-xl bg-white/70" />
+            <Skeleton className="h-80 rounded-xl bg-primary/10" />
           </li>
         )}
       </ul>

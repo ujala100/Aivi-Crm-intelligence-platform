@@ -87,7 +87,7 @@ export function PipelinePage() {
 
   return (
     <div className="space-y-4">
-      {isSample && <Badge variant="amber">Sample data: changes aren’t saved</Badge>}
+      {isSample && <Badge variant="amber">Sample data · TODO(api) · changes aren’t saved</Badge>}
       <SummaryCards summary={view?.summary} />
       <PipelineFilters
         values={filters}

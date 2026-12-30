@@ -148,13 +148,13 @@ const callsByPeriod: Record<
   },
 };
 
-const violet = "#8B5CF6";
+const violet = "var(--primary)";
 const palette = [
-  "#8B5CF6",
-  "#A78BFA",
-  "#C4B5FD",
-  "#DDD6FE",
-  "#6D28D9",
+  "var(--primary)",
+  "color-mix(in srgb, var(--primary) 76%, var(--foreground))",
+  "color-mix(in srgb, var(--primary) 62%, var(--card-foreground))",
+  "color-mix(in srgb, var(--primary) 45%, var(--background))",
+  "color-mix(in srgb, var(--primary) 88%, var(--foreground))",
 ];
 
 const panel =
@@ -317,7 +317,7 @@ export function DashboardPage() {
           Track revenue, conversions and team performance
         </p>
         <p className="mt-2 text-sm font-medium text-primary">
-          Sample data · For demonstration purposes only
+          Sample data · TODO(api) · For demonstration purposes only
         </p>
       </header>
 
@@ -331,7 +331,7 @@ export function DashboardPage() {
               key={title}
               className={
                 index === 0
-                  ? "rounded-2xl bg-gradient-to-br from-blue-600 to-blue-400 p-5 text-white shadow-sm"
+                  ? "rounded-2xl bg-linear-to-br from-highlight-from to-highlight-to p-5 text-primary-foreground shadow-sm"
                   : panel
               }
             >
@@ -342,7 +342,7 @@ export function DashboardPage() {
               <p className="mt-4 text-3xl font-bold">{value}</p>
               <p
                 className={`mt-2 text-xs ${
-                  index === 0 ? "text-violet-100" : muted
+                  index === 0 ? "text-primary-foreground/80" : muted
                 }`}
               >
                 {subtitle}
@@ -478,7 +478,7 @@ export function DashboardPage() {
               name="Claims"
               yAxisId="claims"
               dataKey="claims"
-              fill="#C4B5FD"
+              fill="var(--highlight-to)"
               radius={[6, 6, 0, 0]}
             />
             <Line

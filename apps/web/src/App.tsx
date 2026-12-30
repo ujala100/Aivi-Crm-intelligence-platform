@@ -1,12 +1,17 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AppShell } from "@/components/layout/AppShell";
-import { DEFAULT_PAGE, NAV_ITEMS } from "@/components/layout/navigation";
+import { DEFAULT_PAGE } from "@/components/layout/navigation";
 import { LeadsPage } from "@/components/pipeline/LeadsPage";
 import { PipelinePage } from "@/components/pipeline/PipelinePage";
 import { TodayPage } from "@/components/today/TodayPage";
 import { MeetingsPage } from "@/components/meetings/MeetingsPage";
 import { DemosPage } from "@/components/demos/DemosPage";
 import { PlaybookPage } from "@/components/playbook/PlaybookPage";
+import { CallsPage } from "@/components/calls/CallsPage";
+import { DealsPage } from "@/components/deals/DealsPage";
+import { AttendancePage } from "@/components/attendance/AttendancePage";
+import { TeamPage } from "@/components/team/TeamPage";
+import { SettingsPage } from "@/components/settings/SettingsPage";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toast";
 import { getAllowedWorkspaces } from "@/lib/access";
@@ -14,7 +19,6 @@ import { useSignedInSession } from "@/lib/session";
 import { SessionProvider } from "@/lib/SessionProvider";
 import { UserQueryProvider } from "@/lib/UserQueryProvider";
 import { MessagePage } from "@/pages/MessagePage";
-import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { lazy, Suspense } from "react";
 
 const DashboardPage = lazy(() =>
@@ -51,6 +55,11 @@ export function AppRoutes() {
         <Route path="meetings" element={<MeetingsPage />} />
         <Route path="demos" element={<DemosPage />} />
         <Route path="playbook" element={<PlaybookPage />} />
+        <Route path="calls" element={<CallsPage />} />
+        <Route path="deals" element={<DealsPage />} />
+        <Route path="attendance" element={<AttendancePage />} />
+        <Route path="teams" element={<TeamPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route
   path="dashboard"
   element={
@@ -59,9 +68,6 @@ export function AppRoutes() {
     </Suspense>
   }
 />
-        {NAV_ITEMS.map((item) => (
-          <Route key={item.id} path={item.id} element={<PlaceholderPage item={item} />} />
-        ))}
         <Route
           path="*"
           element={<MessagePage title="Page not found" message="Choose a page from the menu." />}
