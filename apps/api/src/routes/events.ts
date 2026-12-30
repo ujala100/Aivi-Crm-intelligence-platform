@@ -20,7 +20,7 @@ eventsRouter.post(
   requireFirebaseAuth,
   (_req, res) => {
     const user = res.locals.user!;
-    const ticket = issueSseTicket(user.uid, user.role);
+    const ticket = issueSseTicket(user.uid);
     sendSuccess(res, { ticket, expiresInSec: 30 }, 201);
   }
 );
@@ -38,7 +38,7 @@ eventsRouter.get("/", async (req, res, next) => {
       next(new AppError(401, "UNAUTHORIZED", "Invalid or expired SSE ticket."));
       return;
     }
-    registerSseClient(resolved.uid, resolved.role, res);
+    await registerSseClient(resolved.uid, res).catch(next);
     return;
   }
 
@@ -48,6 +48,6 @@ eventsRouter.get("/", async (req, res, next) => {
       return;
     }
     const user = res.locals.user!;
-    registerSseClient(user.uid, user.role, res);
+    void registerSseClient(user.uid, res).catch(next);
   });
 });

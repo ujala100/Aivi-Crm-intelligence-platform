@@ -150,3 +150,9 @@ test("500 on unavailable configuration", async () => {
   assert.ok(result.err instanceof AppError);
   assert.equal(result.err.status, 500);
 });
+
+test("CRM identity must match the verified subject and have a recognized role", async () => {
+  const header = await bearer();
+  failure(await run(header, async () => ({ ...row, uid: "someone-else" })), 403, "FORBIDDEN");
+  failure(await run(header, async () => ({ ...row, role: JSON.parse('"unknown"') })), 403, "FORBIDDEN");
+});

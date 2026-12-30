@@ -988,7 +988,7 @@ accountsRouter.post("/:id/transition", async (req, res, next) => {
     });
 
     // Publish SSE ONLY after COMMIT succeeded
-    broadcastSseEvent({
+    await broadcastSseEvent({
       type: "account.stage_changed",
       workspace: txResult.workspace,
       accountId,

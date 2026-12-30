@@ -115,7 +115,7 @@ callsRouter.post("/", async (req, res, next) => {
     });
 
     if (!txResult.duplicate) {
-      broadcastSseEvent({
+      await broadcastSseEvent({
         type: "call.logged",
         workspace: txResult.workspace,
         accountId,
