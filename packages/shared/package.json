@@ -14,7 +14,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test dist/stages.test.js"
+    "test": "node --test dist/stages.test.js dist/dialer.test.js"
   },
   "dependencies": {
     "zod": "^4.6.7"

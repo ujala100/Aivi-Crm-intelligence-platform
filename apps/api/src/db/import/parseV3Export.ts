@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import {
   PRICING_SLABS,
   mapLegacyStage,
@@ -34,6 +35,7 @@ export interface V3ExportRow {
 export interface TransformedV3Account {
   workspace: Workspace;
   legacyAccountId: string | null;
+  hadExplicitLegacyId: boolean;
   name: string;
   stage: StageCode;
   stageKey: StageKey;
@@ -60,8 +62,9 @@ export interface TransformedV3Account {
 }
 
 const SIMPLE_EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const INDIAN_ALARM_RE =
-  /^(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)$/i;
+const INDIAN_DATETIME_RE =
+  /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(am|pm))?)?$/i;
+const ISO_DATE_PREFIX_RE = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/;
 
 function cleanText(raw: string | number | null | undefined): string | null {
   if (raw === null || raw === undefined) return null;
@@ -70,30 +73,73 @@ function cleanText(raw: string | number | null | undefined): string | null {
 }
 
 /**
- * Parses Indian locale timestamps seen in v3.0.2 Active_Alarm cells,
- * e.g. "24/12/2026, 11:00:00 am" -> "2026-12-24T11:00:00+05:30".
- * Returns null if empty or unparseable.
+ * Verifies a calendar date actually exists (rejects 31/02/2026, 29/02/2025, 31/04/2026, etc.).
+ */
+export function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return false;
+  }
+  if (year < 1900 || year > 2200 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
+/**
+ * Parses Indian/Western formatted INR numbers, e.g. "1,50,000", "₹ 2,49,999.50", "INR 18000".
+ * Returns null if the cell is non-empty but invalid or negative.
+ */
+export function parseInrAmount(raw: string | number | null | undefined): number | null {
+  if (raw === null || raw === undefined) return 0;
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) && raw >= 0 ? raw : null;
+  }
+  const cleaned = raw.trim();
+  if (cleaned === "") return 0;
+  // Strip currency markers, whitespace, and thousands separators (Indian or Western)
+  const stripped = cleaned
+    .replace(/^(?:₹|inr|rs\.?)\s*/i, "")
+    .replace(/[,\s]/g, "");
+  if (!/^\d+(?:\.\d+)?$/.test(stripped)) return null;
+  const numeric = Number(stripped);
+  return Number.isFinite(numeric) && numeric >= 0 ? numeric : null;
+}
+
+/**
+ * Parses Indian locale timestamps (DD/MM/YYYY with optional 12h/24h time) as +05:30 IST,
+ * e.g. "24/12/2026, 11:00:00 am" -> "2026-12-24T11:00:00+05:30",
+ *      "05/06/2026, 14:30"       -> "2026-06-05T14:30:00+05:30",
+ *      "05/06/2026"              -> "2026-06-05T00:00:00+05:30".
+ * Validates real calendar dates (rejects 31/02/2026, 2026-02-29, etc.).
+ * Returns null if empty or invalid.
  */
 export function parseIndianAlarmIst(raw: string | null | undefined): string | null {
   const s = cleanText(raw);
   if (!s) return null;
 
-  const match = INDIAN_ALARM_RE.exec(s);
+  const match = INDIAN_DATETIME_RE.exec(s);
   if (match) {
     const day = Number(match[1]);
     const month = Number(match[2]);
     const year = Number(match[3]);
-    let hour = Number(match[4]);
-    const minute = Number(match[5]);
-    const second = Number(match[6] ?? "0");
-    const period = match[7]!.toLowerCase();
+    let hour = match[4] !== undefined ? Number(match[4]) : 0;
+    const minute = match[5] !== undefined ? Number(match[5]) : 0;
+    const second = match[6] !== undefined ? Number(match[6]) : 0;
+    const period = match[7]?.toLowerCase();
 
-    if (period === "pm" && hour < 12) hour += 12;
-    if (period === "am" && hour === 12) hour = 0;
+    if (period) {
+      if (hour < 1 || hour > 12) return null;
+      if (period === "pm" && hour < 12) hour += 12;
+      if (period === "am" && hour === 12) hour = 0;
+    }
 
     if (
-      month < 1 || month > 12 ||
-      day < 1 || day > 31 ||
+      !isValidCalendarDate(year, month, day) ||
       hour < 0 || hour > 23 ||
       minute < 0 || minute > 59 ||
       second < 0 || second > 59
@@ -105,9 +151,48 @@ export function parseIndianAlarmIst(raw: string | null | undefined): string | nu
     return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}+05:30`;
   }
 
-  // Fallback for ISO strings if already normalized
-  const parsed = new Date(s);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  // ISO fallback with explicit calendar-date check so "2026-02-31" cannot roll over
+  const isoMatch = ISO_DATE_PREFIX_RE.exec(s);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    if (!isValidCalendarDate(year, month, day)) return null;
+    const parsed = new Date(s);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  }
+
+  return null;
+}
+
+/**
+ * Computes a deterministic synthetic legacy_account_id when Account_ID is absent,
+ * guaranteeing re-runs remain idempotent via uq_crm_accounts_ws_legacy_id.
+ */
+export function buildSyntheticLegacyId(input: {
+  workspace: Workspace;
+  name: string;
+  phoneNormalized: string | null;
+  primaryEmail: string | null;
+  city: string | null;
+  stateRegion: string | null;
+  primaryContactName: string | null;
+  legacyStage: string | null;
+  dealValueInr: number;
+}): string {
+  const fingerprint = [
+    input.workspace,
+    input.name.trim().toLowerCase(),
+    input.phoneNormalized ?? "",
+    input.primaryEmail ?? "",
+    (input.city ?? "").trim().toLowerCase(),
+    (input.stateRegion ?? "").trim().toLowerCase(),
+    (input.primaryContactName ?? "").trim().toLowerCase(),
+    (input.legacyStage ?? "").trim().toLowerCase(),
+    String(input.dealValueInr)
+  ].join("|");
+  const digest = crypto.createHash("sha256").update(fingerprint, "utf8").digest("hex").slice(0, 20);
+  return `syn_${digest}`;
 }
 
 /**
@@ -140,7 +225,7 @@ export function transformV3Row(
 ): TransformedV3Account {
   const warnings: string[] = [];
   const name = cleanText(row.Name) ?? "Unnamed Account";
-  const legacyAccountId = cleanText(row.Account_ID);
+  const explicitLegacyAccountId = cleanText(row.Account_ID);
   const legacyStage = cleanText(row.Stage);
   const mappedStage = mapLegacyStage(legacyStage);
   let needsReview = mappedStage.needsReview;
@@ -197,17 +282,19 @@ export function transformV3Row(
     warnings.push("invalid_alarm_timestamp");
   }
 
-  // Last_Updated
+  // Last_Updated (DD/MM/YYYY IST safe + real calendar-date validation)
   const rawUpdated = cleanText(row.Last_Updated);
-  let lastActivityAt: string | null = null;
-  if (rawUpdated) {
-    const dt = new Date(rawUpdated);
-    if (!Number.isNaN(dt.getTime())) lastActivityAt = dt.toISOString();
+  const lastActivityAt = parseIndianAlarmIst(rawUpdated);
+  if (rawUpdated && !lastActivityAt) {
+    warnings.push("invalid_last_updated_timestamp");
   }
 
-  // Contract value
-  const numericVal = Number(row.Contract_Value_INR ?? 0);
-  const dealValueInr = Number.isFinite(numericVal) && numericVal >= 0 ? numericVal : 0;
+  // Contract value (supports Indian/Western commas like "1,50,000" and ₹/INR prefix)
+  const parsedVal = parseInrAmount(row.Contract_Value_INR);
+  const dealValueInr = parsedVal ?? 0;
+  if (parsedVal === null) {
+    warnings.push("invalid_deal_value");
+  }
 
   // Call note & Stage 0 required reason (chk_stage0_reason)
   const latestCallNote = cleanText(row.Latest_Call_Note);
@@ -227,9 +314,30 @@ export function transformV3Row(
     }
   }
 
+  const primaryContactName = cleanText(row.Primary_Contact_Name);
+  const city = cleanText(row.City);
+  const hadExplicitLegacyId = explicitLegacyAccountId !== null;
+  const legacyAccountId =
+    explicitLegacyAccountId ??
+    buildSyntheticLegacyId({
+      workspace,
+      name,
+      phoneNormalized,
+      primaryEmail,
+      city,
+      stateRegion,
+      primaryContactName,
+      legacyStage,
+      dealValueInr
+    });
+  if (!hadExplicitLegacyId) {
+    warnings.push("synthetic_legacy_id_generated");
+  }
+
   return {
     workspace,
     legacyAccountId,
+    hadExplicitLegacyId,
     name,
     stage: mappedStage.stage,
     stageKey: mappedStage.key,
@@ -238,13 +346,13 @@ export function transformV3Row(
     claimedRepLabel: rawRep,
     lastActivityAt,
     nextCallbackAt,
-    primaryContactName: cleanText(row.Primary_Contact_Name),
+    primaryContactName,
     primaryContactRole: cleanText(row.Primary_Contact_Role),
     primaryEmail,
     primaryPhone,
     phoneNormalized,
     stateRegion,
-    city: cleanText(row.City),
+    city,
     pricingSlab: mapPricingSlabKey(workspace, row.Slab),
     dealValueInr,
     channelPartner: cleanText(row.Partner) ?? "Direct",

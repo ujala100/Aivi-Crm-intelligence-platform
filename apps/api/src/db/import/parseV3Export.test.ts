@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildSyntheticLegacyId,
+  isValidCalendarDate,
   mapPricingSlabKey,
   parseIndianAlarmIst,
+  parseInrAmount,
   summarizeV3Import,
   transformV3Row
 } from "./parseV3Export.js";
@@ -82,4 +85,87 @@ test("transformV3Row handles multi-phone, Stage 8 reason fallback, bad email, Wa
   assert.equal(summary.byStage[0], 1);
   assert.equal(summary.needsReviewCount, 1);
   assert.equal(summary.withCallbackAlarms, 1);
+});
+
+test("parseInrAmount parses Indian/Western formatted amounts and flags invalid values", () => {
+  assert.equal(parseInrAmount("1,50,000"), 150000);
+  assert.equal(parseInrAmount("₹ 2,49,999.50"), 249999.5);
+  assert.equal(parseInrAmount("INR 18000"), 18000);
+  assert.equal(parseInrAmount("Rs. 59,988"), 59988);
+  assert.equal(parseInrAmount(""), 0);
+  assert.equal(parseInrAmount(null), 0);
+  assert.equal(parseInrAmount("-500"), null);
+  assert.equal(parseInrAmount("TBD"), null);
+
+  const row = transformV3Row("campus", {
+    Account_ID: "c_val",
+    Name: "Comma Value College",
+    Contract_Value_INR: "1,50,000"
+  });
+  assert.equal(row.dealValueInr, 150000);
+  assert.ok(!row.warnings.includes("invalid_deal_value"));
+
+  const badVal = transformV3Row("campus", {
+    Account_ID: "c_badval",
+    Name: "Bad Value College",
+    Contract_Value_INR: "not-a-number"
+  });
+  assert.equal(badVal.dealValueInr, 0);
+  assert.ok(badVal.warnings.includes("invalid_deal_value"));
+});
+
+test("parseIndianAlarmIst reads DD/MM/YYYY Last_Updated and rejects impossible calendar dates", () => {
+  assert.equal(isValidCalendarDate(2024, 2, 29), true);
+  assert.equal(isValidCalendarDate(2025, 2, 29), false);
+  assert.equal(isValidCalendarDate(2026, 4, 31), false);
+
+  assert.equal(parseIndianAlarmIst("31/02/2026, 11:00:00 am"), null);
+  assert.equal(parseIndianAlarmIst("29/02/2025, 09:00:00 am"), null);
+  assert.equal(parseIndianAlarmIst("2026-02-31"), null);
+  assert.equal(parseIndianAlarmIst("05/06/2026"), "2026-06-05T00:00:00+05:30");
+  assert.equal(parseIndianAlarmIst("05/06/2026, 14:30"), "2026-06-05T14:30:00+05:30");
+  assert.equal(parseIndianAlarmIst("05/06/2026, 00:15:00 am"), null);
+
+  const row = transformV3Row("campus", {
+    Account_ID: "c_dt",
+    Name: "Date College",
+    Last_Updated: "05/06/2026, 10:15:00 am",
+    Active_Alarm: "31/02/2026, 11:00:00 am"
+  });
+  assert.equal(row.lastActivityAt, "2026-06-05T10:15:00+05:30");
+  assert.equal(row.nextCallbackAt, null);
+  assert.ok(row.warnings.includes("invalid_alarm_timestamp"));
+});
+
+test("transformV3Row generates deterministic synthetic legacy_account_id when Account_ID is missing", () => {
+  const r1 = transformV3Row("campus", {
+    Name: "No ID College",
+    Primary_Contact_Phone: "9876543210",
+    City: "Lucknow",
+    Contract_Value_INR: "1,50,000"
+  });
+  const r2 = transformV3Row("campus", {
+    Name: "  no id college ",
+    Primary_Contact_Phone: "+91 98765 43210",
+    City: "lucknow",
+    Contract_Value_INR: 150000
+  });
+  assert.equal(r1.hadExplicitLegacyId, false);
+  assert.ok(r1.legacyAccountId?.startsWith("syn_"));
+  assert.equal(r1.legacyAccountId, r2.legacyAccountId);
+  assert.ok(r1.warnings.includes("synthetic_legacy_id_generated"));
+  assert.equal(
+    buildSyntheticLegacyId({
+      workspace: "campus",
+      name: "A",
+      phoneNormalized: "9876543210",
+      primaryEmail: null,
+      city: null,
+      stateRegion: null,
+      primaryContactName: null,
+      legacyStage: null,
+      dealValueInr: 0
+    }).length,
+    24
+  );
 });
