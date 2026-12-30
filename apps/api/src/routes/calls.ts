@@ -1,10 +1,9 @@
 import { Router } from "express";
-import { accountIdParamSchema, createCallLogSchema, type Workspace } from "@aivi/shared";
-import { getPool, withTransaction } from "../db/pool.js";
-import { canAccessWorkspace } from "../middleware/rbac.js";
+import { accountIdParamSchema, createCallLogSchema } from "@aivi/shared";
+import { withTransaction } from "../db/pool.js";
+import { canLogCall, canViewLead } from "../middleware/rbac.js";
 import { requireFirebaseAuth } from "../middleware/authJwt.js";
 import { broadcastSseEvent } from "../services/sseBus.js";
-import { assertCanAccessAccount } from "../services/stageBlueprint.js";
 import { AppError, sendSuccess } from "../utils/errors.js";
 
 /**
@@ -20,37 +19,26 @@ callsRouter.get("/", async (req, res, next) => {
     const user = res.locals.user!;
     const accountId = accountIdParamSchema.parse((req.params as { id?: string }).id);
 
-    const accRes = await getPool().query<{
-      workspace: Workspace;
-      stage: number;
-      assigned_rep_uid: string | null;
-    }>(
-      `SELECT workspace, stage, assigned_rep_uid
-       FROM crm_accounts
-       WHERE account_id = $1 AND archived_at IS NULL`,
-      [accountId]
-    );
-    const acc = accRes.rows[0];
-    if (!acc) {
-      throw new AppError(404, "NOT_FOUND", "Account not found.");
-    }
-    assertCanAccessAccount(acc, user);
-    if (!canAccessWorkspace(user, acc.workspace)) {
-      throw new AppError(403, "FORBIDDEN", `You do not have access to the '${acc.workspace}' workspace.`);
-    }
-
-    const callsRes = await getPool().query(
-      `SELECT id, account_id, workspace, rep_uid, contact_name, phone_dialed,
+    const calls = await withTransaction(async client => {
+      const { rows: [acc] } = await client.query(
+        `SELECT workspace, stage, assigned_rep_uid, archived_at FROM crm_accounts
+         WHERE account_id = $1 AND archived_at IS NULL FOR SHARE`, [accountId]
+      );
+      if (!acc) throw new AppError(404, "NOT_FOUND", "Account not found.");
+      if (!canViewLead(user, acc)) throw new AppError(403, "FORBIDDEN", "Access denied.");
+      const callsRes = await client.query(
+        `SELECT id, account_id, workspace, rep_uid, contact_name, phone_dialed,
               provider, external_call_id, direction, channel, outcome,
               duration_sec, recording_url, notes, next_callback_at,
               source, created_at
-       FROM crm_call_logs
-       WHERE account_id = $1
-       ORDER BY created_at DESC`,
-      [accountId]
-    );
-
-    sendSuccess(res, { calls: callsRes.rows });
+         FROM crm_call_logs
+         WHERE account_id = $1 AND workspace = $2
+         ORDER BY created_at DESC`,
+        [accountId, acc.workspace]
+      );
+      return callsRes.rows;
+    });
+    sendSuccess(res, { calls });
   } catch (err) {
     next(err);
   }
@@ -67,25 +55,14 @@ callsRouter.post("/", async (req, res, next) => {
       rawIdemKey && rawIdemKey.length <= 200 ? `manual:${user.uid}:${rawIdemKey}` : null;
 
     const txResult = await withTransaction(async (client) => {
-      const accRes = await client.query<{
-        workspace: Workspace;
-        stage: number;
-        assigned_rep_uid: string | null;
-      }>(
-        `SELECT workspace, stage, assigned_rep_uid
-         FROM crm_accounts
-         WHERE account_id = $1 AND archived_at IS NULL
-         FOR SHARE`,
-        [accountId]
+      // Serialize account activity updates without a shared-to-exclusive
+      // lock upgrade deadlock on simultaneous retries.
+      const { rows: [acc] } = await client.query(
+        `SELECT workspace, stage, assigned_rep_uid, archived_at FROM crm_accounts
+         WHERE account_id = $1 AND archived_at IS NULL FOR UPDATE`, [accountId]
       );
-      const acc = accRes.rows[0];
-      if (!acc) {
-        throw new AppError(404, "NOT_FOUND", "Account not found.");
-      }
-      assertCanAccessAccount(acc, user);
-      if (!canAccessWorkspace(user, acc.workspace)) {
-        throw new AppError(403, "FORBIDDEN", `You do not have access to the '${acc.workspace}' workspace.`);
-      }
+      if (!acc) throw new AppError(404, "NOT_FOUND", "Account not found.");
+      if (!canLogCall(user, acc)) throw new AppError(403, "FORBIDDEN", "Access denied.");
 
       // Idempotency shortcut for retried requests
       if (idempotencyKey) {

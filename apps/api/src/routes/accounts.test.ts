@@ -18,7 +18,8 @@ const user = {
 };
 const account = {
   account_id: "1", workspace: "hmw", assigned_rep_uid: null as string | null,
-  stage: 1, version: 1, phone_normalized: "919876543210", linkedin_url: null
+  stage: 1, version: 1, phone_normalized: "919876543210", linkedin_url: null,
+  archived_at: null as Date | null
 };
 const statements: { sql: string; params: unknown[] }[] = [];
 let url: string;
@@ -33,7 +34,9 @@ async function query(text: string, params: unknown[] = []) {
   else if (sql.includes("GROUP BY stage")) {
     rows = [{ stage: 1, count: "1", total_value_inr: params[0] === "campus" ? "100" : "250" }];
   } else if (sql.includes("FROM crm_accounts") && sql.includes("account_id = ANY")) {
-    rows = [{ ...account, workspace: "campus", account_id: "2" }, account];
+    rows = [{ ...account, workspace: "campus", account_id: "2" }, ...(account.archived_at ? [] : [account])];
+  } else if (sql.includes("FROM crm_accounts WHERE account_id = $1 AND archived_at IS NULL FOR UPDATE")) {
+    rows = account.archived_at ? [] : [account];
   } else if (sql.includes("FROM crm_accounts WHERE account_id =") || sql.includes("RETURNING")) {
     rows = [account];
   }
@@ -77,7 +80,7 @@ before(async () => {
 after(() => { close?.(); mock.restoreAll(); });
 beforeEach(() => {
   Object.assign(user, { role: "admin", assigned_products: ["campus"], is_active: true, uid: "rep" });
-  Object.assign(account, { workspace: "hmw", assigned_rep_uid: null, stage: 1 });
+  Object.assign(account, { version: 1, workspace: "hmw", assigned_rep_uid: null, stage: 1, archived_at: null });
 });
 
 async function request(method: string, path: string, body?: object, authenticated = true) {
@@ -125,7 +128,8 @@ for (const [method, path, body] of routes) {
         assert.equal(sql.at(-1), "ROLLBACK");
       }
       if (method === "DELETE") {
-        assert.ok(sql.some(q => q.startsWith("UPDATE crm_accounts")));
+        assert.ok(sql.some(q => q.startsWith("SELECT account_id, workspace, stage FROM crm_accounts") && q.includes("FOR UPDATE")));
+        assert.ok(!sql.some(q => q.startsWith("UPDATE crm_accounts")));
         assert.equal(sql.at(-1), "ROLLBACK");
       } else {
         assert.ok(!sql.some(q => /^(INSERT|UPDATE|DELETE)/.test(q)));
@@ -144,9 +148,70 @@ for (const [method, path, body] of routes) {
     if (method !== "GET") {
       assert.equal(statements[0]?.sql, "BEGIN");
       assert.equal(statements.at(-1)?.sql, "COMMIT");
+      if (method === "DELETE") {
+        const sql = statements.map(s => s.sql);
+        const lockIndex = sql.findIndex(q => q.startsWith("SELECT account_id, workspace, stage FROM crm_accounts") && q.includes("FOR UPDATE"));
+        const updateIndex = sql.findIndex(q => q.startsWith("UPDATE crm_accounts"));
+        const auditIndex = sql.findIndex(q => q.startsWith("INSERT INTO crm_activity_logs"));
+        assert.ok(lockIndex >= 0 && updateIndex > lockIndex && auditIndex > updateIndex);
+      }
     }
   });
 }
+
+for (const [label, role, workspace, owner, stage, version, expected] of [
+  ["unassigned outside pool", "associate", "campus", null, 2, 1, 403],
+  ["unassigned outside pool stale", "associate", "campus", null, 2, 2, 403],
+  ["foreign", "associate", "campus", "other", 2, 1, 403],
+  ["foreign stale", "associate", "campus", "other", 2, 2, 403],
+  ["already assigned Stage 1", "associate", "campus", "other", 1, 1, 403],
+  ["owned", "associate", "campus", "rep", 2, 1, 200],
+  ["owned stale", "associate", "campus", "rep", 2, 2, 409],
+  ["open pool", "associate", "campus", null, 1, 1, 200],
+  ["owned outside workspace", "associate", "hmw", "rep", 2, 1, 403],
+  ["assigned admin", "admin", "campus", null, 2, 1, 200],
+  ["outside admin", "admin", "hmw", null, 2, 2, 403],
+  ["global super admin", "super_admin", "hmw", "other", 2, 1, 200],
+  ["archived", "super_admin", "campus", null, 2, 1, 404]
+] as const) {
+  test("locked transition: " + label, async () => {
+    user.role = role;
+    Object.assign(account, { workspace, assigned_rep_uid: owner, stage });
+    if (expected === 404) account.archived_at = new Date();
+    const response = await request("POST", "/accounts/1/transition", { version, to_stage: stage + 1 });
+    assert.equal(response.status, expected);
+    const sql = statements.map(s => s.sql);
+    assert.equal(sql[0], "BEGIN");
+    assert.match(sql[1]!, /^SELECT .*assigned_rep_uid.*FROM crm_accounts WHERE account_id = \$1 AND archived_at IS NULL FOR UPDATE$/);
+    assert.match(sql[1]!.split(" FROM ")[0]!, /\barchived_at\b/);
+    if (expected !== 200) {
+      assert.deepEqual(sql.slice(2), ["ROLLBACK"]);
+      const { error } = await response.json();
+      if (expected === 403) {
+        assert.equal(error.code, "FORBIDDEN");
+        assert.equal(error.details, undefined);
+        assert.doesNotMatch(error.message, /version|campus|hmw|other/i);
+      } else if (expected === 409) assert.equal(error.code, "VERSION_CONFLICT");
+      return;
+    }
+    assert.match(sql[2]!, /^UPDATE crm_accounts/);
+    assert.match(sql[3]!, /^INSERT INTO crm_activity_logs/);
+    assert.equal(sql[4], "COMMIT");
+    if (stage === 1) assert.deepEqual(statements.find(s => s.sql.startsWith("UPDATE crm_accounts"))!.params.slice(2, 4), ["rep", true]);
+  });
+}
+
+test("repeat archive preserves 404 without issuing an UPDATE", async () => {
+  user.assigned_products = ["hmw"];
+  account.archived_at = new Date();
+  const response = await request("DELETE", "/accounts/1");
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).error.code, "NOT_FOUND");
+  const sql = statements.map(s => s.sql);
+  assert.ok(sql.some(q => q.startsWith("SELECT account_id, workspace, stage FROM crm_accounts") && q.includes("FOR UPDATE")));
+  assert.ok(!sql.some(q => q.startsWith("UPDATE crm_accounts")));
+  assert.equal(sql.at(-1), "ROLLBACK");
+});
 
 test("collections bind workspace and archive filters even for administrators", async () => {
   for (const role of ["admin", "super_admin", "associate"] as const) {
@@ -229,4 +294,28 @@ test("invalid server-side UID cannot gain workspace access from token claims", a
   user.uid = " ";
   assert.equal((await request("GET", "/analytics/summary")).status, 403);
   assert.equal(statements.length, 0);
+});
+
+test("associate duplicate suggestions use persisted ownership and open pool scope", async () => {
+  user.role = "associate";
+  const res = await request("POST", "/accounts", { workspace: "campus", name: "School", primary_phone: "9999999999" });
+  assert.equal(res.status, 201);
+  const dup = statements.find(q => q.sql.includes("phone_normalized = $2"))!;
+  assert.ok(dup.sql.includes("(assigned_rep_uid = $4 OR (stage = 1 AND assigned_rep_uid IS NULL))"));
+  assert.equal(dup.params[3], "rep");
+});
+
+test("related history is pinned to the locked account and workspace", async () => {
+  account.workspace = "campus";
+  for (const path of ["/accounts/1", "/accounts/1/activity", "/accounts/1/calls"]) {
+    assert.equal((await request("GET", path)).status, 200);
+    assert.ok(statements[1]?.sql.endsWith("FOR SHARE"));
+    const logs = statements.filter(s => /FROM crm_(activity|call)_logs/.test(s.sql));
+    assert.equal(logs.length, path === "/accounts/1" ? 2 : 1);
+    for (const q of logs) {
+      assert.ok(q.sql.includes("WHERE account_id = $1 AND workspace = $2"));
+      assert.deepEqual(q.params, [1, "campus"]);
+    }
+    assert.equal(statements.at(-1)?.sql, "COMMIT");
+  }
 });
