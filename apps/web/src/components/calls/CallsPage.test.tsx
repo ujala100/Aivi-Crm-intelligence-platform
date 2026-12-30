@@ -7,7 +7,7 @@ describe("Calls page", () => {
   it("shows sample call activity and changes filter", async () => {
     renderApp({}, "/campus/calls");
     expect(await screen.findByRole("heading", { name: "Calls", level: 2 })).toBeInTheDocument();
-    expect(screen.getByText(/Sample data · TODO\(api\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Sample data · TODO\(api\)/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Connected" }));
     expect(screen.getByRole("button", { name: "Connected" })).toHaveAttribute("aria-pressed", "true");
   });
