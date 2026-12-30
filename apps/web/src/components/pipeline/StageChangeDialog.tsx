@@ -46,8 +46,11 @@ export function StageChangeDialog({
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!value || saving) return;
+    if (isDisqualifying) return onConfirm({ disqualified_reason: value });
+    // Browsers may leave out the seconds: 2027-01-05T15:30 has 16 characters.
+    const time = value.length === 16 ? `${value}:00` : value;
     // The time is typed as Indian time, wherever the browser is.
-    onConfirm(isDisqualifying ? { disqualified_reason: value } : { demo_scheduled_at: `${value}:00+05:30` });
+    onConfirm({ demo_scheduled_at: `${time}+05:30` });
   };
 
   return (
