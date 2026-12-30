@@ -22,6 +22,9 @@ const account = {
   archived_at: null as Date | null
 };
 const statements: { sql: string; params: unknown[] }[] = [];
+let target = { ...user, uid: "target" };
+let collision = false;
+let equivalent = false;
 let url: string;
 let token: string;
 let close: () => void;
@@ -30,7 +33,9 @@ async function query(text: string, params: unknown[] = []) {
   const sql = text.trim().replace(/\s+/g, " ");
   statements.push({ sql, params });
   let rows: unknown[] = [];
-  if (sql.includes("FROM crm_users")) rows = [{ uid: "target", is_active: true }];
+  if (sql.includes("FROM crm_users")) rows = [target];
+  else if (sql.startsWith("INSERT INTO crm_call_logs") && collision) rows = [];
+  else if (sql.startsWith("SELECT * FROM crm_call_logs WHERE idempotency_key")) rows = equivalent ? [{ id: "7" }] : [];
   else if (sql.includes("GROUP BY stage")) {
     rows = [{ stage: 1, count: "1", total_value_inr: params[0] === "campus" ? "100" : "250" }];
   } else if (sql.includes("FROM crm_accounts") && sql.includes("account_id = ANY")) {
@@ -80,13 +85,16 @@ before(async () => {
 after(() => { close?.(); mock.restoreAll(); });
 beforeEach(() => {
   Object.assign(user, { role: "admin", assigned_products: ["campus"], is_active: true, uid: "rep" });
+  target = { ...user, uid: "target", role: "associate", assigned_products: ["campus", "hmw"] };
+  collision = equivalent = false;
   Object.assign(account, { version: 1, workspace: "hmw", assigned_rep_uid: null, stage: 1, archived_at: null });
 });
 
-async function request(method: string, path: string, body?: object, authenticated = true) {
+async function request(method: string, path: string, body?: object, authenticated = true, key?: string) {
   statements.length = 0;
   return fetch(url + path, {
     method, headers: {
+      ...(key ? { "idempotency-key": key } : {}),
       "content-type": "application/json", "x-role": "super_admin",
       ...(authenticated ? { authorization: "Bearer " + token } : {})
     },
@@ -296,6 +304,47 @@ test("invalid server-side UID cannot gain workspace access from token claims", a
   assert.equal(statements.length, 0);
 });
 
+for (const [label, role, products, active, archived, status] of [
+  ["eligible", "associate", ["campus", "hmw"], true, false, 200],
+  ["mixed workspaces", "associate", ["campus"], true, false, 422],
+  ["malformed", "associate", ["campus", "hmw", "invalid"], true, false, 422],
+  ["inactive", "associate", ["campus", "hmw"], false, false, 422],
+  ["administrator", "admin", ["campus", "hmw"], true, false, 422],
+  ["archived", "associate", ["campus", "hmw"], true, true, 404]
+] as const) {
+  test("bulk eligibility: " + label, async () => {
+    user.role = "super_admin";
+    Object.assign(target, { role, assigned_products: products, is_active: active });
+    if (archived) account.archived_at = new Date();
+    const r = await request("POST", "/accounts/bulk-assign", { account_ids: [2,1], assigned_rep_uid: "target" });
+    assert.equal(r.status, status);
+    assert.equal(statements.filter(q => q.sql.startsWith("UPDATE ")).length, status === 200 ? 1 : 0);
+    assert.equal(statements.filter(q => q.sql.startsWith("INSERT INTO crm_activity_logs")).length, status === 200 ? 2 : 0);
+    assert.equal(statements.at(-1)?.sql, status === 200 ? "COMMIT" : "ROLLBACK");
+  });
+}
+
+test("manual call collision requires an authorized matching persisted payload", async () => {
+  user.role = "associate";
+  collision = true;
+  const replay = () => request("POST", "/accounts/1/calls", { outcome: "connected" }, true, "retry");
+  assert.equal((await replay()).status, 403);
+  assert.ok(!statements.some(s => s.sql.includes("crm_call_logs")));
+  account.workspace = "campus";
+  const conflict = await replay();
+  assert.equal(conflict.status, 409);
+  assert.equal((await conflict.json()).error.code, "IDEMPOTENCY_CONFLICT");
+  assert.ok(statements.some(q => q.sql.includes("ON CONFLICT (idempotency_key) DO NOTHING")));
+  const match = statements.find(q => q.sql.includes("WHERE idempotency_key"))!;
+  assert.equal(match.params.length, 13);
+  for (const col of ["account_id","workspace","rep_uid","contact_name","phone_dialed","direction","channel",
+    "outcome","duration_sec","recording_url","notes","next_callback_at"]) assert.ok(match.sql.includes(col));
+  assert.equal(statements.at(-1)?.sql, "ROLLBACK");
+  equivalent = true;
+  assert.equal((await (await replay()).json()).data.duplicate, true);
+  assert.ok(!statements.some(s => s.sql.startsWith("UPDATE")));
+});
+
 test("associate duplicate suggestions use persisted ownership and open pool scope", async () => {
   user.role = "associate";
   const res = await request("POST", "/accounts", { workspace: "campus", name: "School", primary_phone: "9999999999" });
@@ -318,4 +367,10 @@ test("related history is pinned to the locked account and workspace", async () =
     }
     assert.equal(statements.at(-1)?.sql, "COMMIT");
   }
+});
+
+test("oversized call key cannot silently disable retry protection", async () => {
+  const r = await request("POST", "/accounts/1/calls", { outcome: "connected" }, true, "x".repeat(201));
+  assert.equal(r.status, 422);
+  assert.equal(statements.length, 0);
 });

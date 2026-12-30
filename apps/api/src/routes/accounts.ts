@@ -358,14 +358,6 @@ accountsRouter.post(
       const uniqueIds = [...new Set(body.account_ids)].sort((a, b) => a - b);
 
       const updated = await withTransaction(async (client) => {
-        const repRes = await client.query<{ uid: string; is_active: boolean }>(
-          `SELECT uid, is_active FROM crm_users WHERE uid = $1`,
-          [body.assigned_rep_uid]
-        );
-        if (!repRes.rows[0] || !repRes.rows[0].is_active) {
-          throw new AppError(422, "VALIDATION_ERROR", "Target associate does not exist or is inactive.");
-        }
-
         // Lock rows in ascending account_id order to prevent deadlocks
         const locked = await client.query<{
           account_id: string;
@@ -391,6 +383,23 @@ accountsRouter.post(
 
         for (const row of locked.rows) {
           assertWorkspaceAccess(actor, row.workspace);
+        }
+
+        // Read eligibility after any wait for the account locks. Runtime has
+        // SELECT only on users, so never request a user-row update lock.
+        const { rows: [target] } = await client.query<{
+          uid: string; role: AuthenticatedUser["role"]; assigned_products: string[];
+          is_active: boolean; email: string; full_name: string;
+        }>(
+          `SELECT uid, role, assigned_products, is_active, email, full_name
+           FROM crm_users WHERE uid = $1`, [body.assigned_rep_uid]
+        );
+        if (!target || target.uid !== body.assigned_rep_uid || target.is_active !== true ||
+            target.role !== "associate" || !locked.rows.every(row => canAccessWorkspace({
+              uid: target.uid, role: target.role, assignedProducts: target.assigned_products,
+              email: target.email, fullName: target.full_name
+            }, row.workspace))) {
+          throw new AppError(422, "VALIDATION_ERROR", "Ineligible assignment target.");
         }
 
         await client.query(
