@@ -15,6 +15,8 @@ import { DialButton } from "./DialButton";
 import type { Account } from "./types";
 
 const SKELETON_ROWS = 6;
+/** Stays in view while the other columns scroll sideways. */
+const PINNED = "sticky right-0 pl-0!";
 
 interface LeadsTableProps {
   workspace: Workspace;
@@ -48,7 +50,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onAr
   ];
 
   return (
-    <Table aria-busy={!accounts} className="text-xs [&_td]:h-[41px] [&_td]:px-2 [&_td]:py-0 [&_th]:px-2">
+    <Table aria-busy={!accounts} className="text-xs [&_td]:h-[41px] [&_td]:px-1.5 [&_td]:py-0 [&_th]:px-1.5">
       <TableCaption className="sr-only">Leads</TableCaption>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
@@ -72,7 +74,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onAr
             </TableHead>
           ))}
           {onArchive && (
-            <TableHead className="w-10">
+            <TableHead className={cn("bg-table-header", PINNED)}>
               <span className="sr-only">Actions</span>
             </TableHead>
           )}
@@ -95,7 +97,12 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onAr
           const shortLocation =
             [account.city, formatStateCode(account.state_region)].filter(Boolean).join(", ") || location;
           return (
-            <TableRow key={id} data-state={selected ? "selected" : undefined}>
+            <TableRow
+              key={id}
+              data-state={selected ? "selected" : undefined}
+              // A solid colour, so the pinned column can match it.
+              className="data-[state=selected]:bg-secondary"
+            >
               {selection && (
                 <TableCell>
                   <Checkbox
@@ -105,7 +112,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onAr
                   />
                 </TableCell>
               )}
-              <TableHead scope="row" title={name} className="max-w-44 truncate font-semibold 2xl:max-w-80">
+              <TableHead scope="row" title={name} className="max-w-40 truncate font-semibold 2xl:max-w-80">
                 {name}
               </TableHead>
               <TableCell title={location} className="text-muted-foreground">
@@ -114,7 +121,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onAr
               <TableCell title={account.primary_contact_name ?? undefined} className="max-w-36 truncate">
                 {account.primary_contact_name ?? "No contact"}
               </TableCell>
-              <TableCell className="text-muted-foreground tabular-nums"><span className="flex items-center gap-1">{formatPhone(account.primary_phone)}<DialButton name={name} phone={account.primary_phone} /></span></TableCell>
+              <TableCell className="text-muted-foreground tabular-nums"><span className="flex items-center">{formatPhone(account.primary_phone)}<DialButton name={name} phone={account.primary_phone} /></span></TableCell>
               <TableCell>
                 <Badge variant={STAGE_STYLES[account.stage].badge}>{STAGES[account.stage]?.labels[workspace]}</Badge>
               </TableCell>
@@ -131,12 +138,12 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onAr
                 <time dateTime={account.last_activity_at}>{formatAgo(account.last_activity_at, now)}</time>
               </TableCell>
               {onArchive && (
-                <TableCell>
+                <TableCell className={cn(selected ? "bg-secondary" : "bg-card", PINNED)}>
                   <Button
                     id={archiveButtonId(id)}
                     variant="ghost"
                     size="icon"
-                    className="size-7"
+                    className="size-6"
                     title="Archive"
                     aria-label={`Archive ${name}`}
                     onClick={() => onArchive(account)}
