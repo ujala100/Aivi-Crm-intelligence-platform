@@ -3,12 +3,7 @@ import { getStageKey, type StageCode, type Workspace } from "@aivi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSignedInSession } from "@/lib/session";
-import type { Account, Rep } from "./types";
-
-interface AccountsData {
-  accounts: Account[];
-  reps: readonly Rep[];
-}
+import type { Account } from "./types";
 
 /** Invented leads for sample mode. Live mode uses `useLiveAccounts.ts`. */
 export function useSampleAccounts(workspace: Workspace, { enabled = true } = {}) {
@@ -18,11 +13,11 @@ export function useSampleAccounts(workspace: Workspace, { enabled = true } = {})
 
   const query = useQuery({
     queryKey: queryKeys.accountList(uid, workspace),
-    queryFn: async (): Promise<AccountsData> => {
+    queryFn: async (): Promise<Account[]> => {
       // Same check as `isSampleMode`, written out so production builds drop this import.
       if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_AUTH === "true") {
-        const { fetchSampleAccounts, SAMPLE_REPS } = await import("@/mocks/sampleAccounts");
-        return { accounts: await fetchSampleAccounts(user, workspace), reps: SAMPLE_REPS };
+        const { fetchSampleAccounts } = await import("@/mocks/sampleAccounts");
+        return fetchSampleAccounts(user, workspace);
       }
       throw new Error("Sample leads exist only in sample mode.");
     },
@@ -34,15 +29,12 @@ export function useSampleAccounts(workspace: Workspace, { enabled = true } = {})
 
   const moveToStage = useCallback(
     (accountId: string, stage: StageCode) => {
-      queryClient.setQueryData<AccountsData>(queryKeys.accountList(uid, workspace), (data) =>
-        data && {
-          ...data,
-          accounts: data.accounts.map((account) =>
-            account.account_id === accountId
-              ? { ...account, stage, stage_key: getStageKey(stage), last_activity_at: new Date().toISOString() }
-              : account
-          )
-        }
+      queryClient.setQueryData<Account[]>(queryKeys.accountList(uid, workspace), (accounts) =>
+        accounts?.map((account) =>
+          account.account_id === accountId
+            ? { ...account, stage, stage_key: getStageKey(stage), last_activity_at: new Date().toISOString() }
+            : account
+        )
       );
     },
     [queryClient, uid, workspace]
@@ -50,7 +42,7 @@ export function useSampleAccounts(workspace: Workspace, { enabled = true } = {})
 
   return {
     /** Undefined until loaded. Show skeletons, never zeros. */
-    data: query.data,
+    accounts: query.data,
     isError: query.isError,
     retry: query.refetch,
     moveToStage

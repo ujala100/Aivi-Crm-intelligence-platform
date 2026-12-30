@@ -1,6 +1,6 @@
 import { STAGES, type StageCode, type Workspace } from "@aivi/shared";
 import { vi } from "vitest";
-import type { Account } from "@/components/pipeline/types";
+import type { Account, TeamMember } from "@/components/pipeline/types";
 
 const BASE_URL = "http://api.invalid/api/crm";
 
@@ -65,8 +65,15 @@ export interface FakeFailure {
 const ok = (data: unknown, pagination?: object) =>
   Response.json({ ok: true, data, meta: { requestId: "test", ...(pagination && { pagination }) } });
 
+export const TEAM: TeamMember[] = [
+  { uid: "a1", fullName: "Alok Verma", role: "admin", assignedProducts: ["campus"] },
+  { uid: "r1", fullName: "Rohan Kapoor", role: "associate", assignedProducts: ["campus", "hmw"] },
+  { uid: "r2", fullName: "Neha Kulkarni", role: "associate", assignedProducts: ["campus"] },
+  { uid: "u1", fullName: "Test Person", role: "admin", assignedProducts: ["campus", "hmw"] }
+];
+
 /**
- * Answers the accounts requests in the API's own format, from `accounts`. It is a stand-in
+ * Answers the accounts and users requests in the API's own format, from `accounts` and `TEAM`. It is a stand-in
  * for tests, not proof of what the real server does.
  */
 export function startFakeApi(accounts: Account[]) {
@@ -115,6 +122,9 @@ export function startFakeApi(accounts: Account[]) {
         { accounts: rows.slice((page - 1) * limit, page * limit) },
         { page, limit, total: rows.length, totalPages }
       );
+    }
+    if (method === "GET" && path === "/users") {
+      return ok({ users: TEAM.filter((member) => member.assignedProducts.includes(query.workspace as Workspace)) });
     }
     const id = /^\/accounts\/(\d+)\/transition$/.exec(path)?.[1];
     const account = api.accounts.find((row) => row.account_id === id);

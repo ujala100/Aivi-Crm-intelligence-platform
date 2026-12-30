@@ -12,6 +12,8 @@ function scope(uid: string, workspace: Workspace) {
 export const queryKeys = {
   /** Everything for one workspace. Use it to invalidate broadly. */
   workspace: scope,
+  /** The people who work in one workspace. */
+  team: (uid: string, workspace: Workspace) => [...scope(uid, workspace), "team"] as const,
   accounts: (uid: string, workspace: Workspace) => [...scope(uid, workspace), "accounts"] as const,
   accountList: (uid: string, workspace: Workspace, filters: QueryParams = {}) =>
     [...scope(uid, workspace), "accounts", "list", filters] as const,

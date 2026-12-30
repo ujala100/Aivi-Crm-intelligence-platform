@@ -12,6 +12,7 @@ import { LeadsTable, SELECT_PAGE_ID } from "./LeadsTable";
 import { Pagination } from "./Pagination";
 import { LoadError, NoLeads, NoMatches, RefreshError } from "./StatusCards";
 import { useLeadsPage } from "./useLeadsPage";
+import { useTeam } from "./useTeam";
 
 const PAGE_SIZE = 10;
 const NONE: ReadonlySet<string> = new Set();
@@ -29,9 +30,10 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
   const [filters, setFilters] = useState<LeadFilterValues>({ ...NO_LEAD_FILTERS, search: initialSearch });
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState(NONE);
+  const { repNames, reps } = useTeam(workspace);
   const canUseBulkActions = isAdminRole(user.role);
 
-  const { isSample, accounts, total, repNames, reps, states, now, error, retry } = useLeadsPage(
+  const { isSample, accounts, total, states, now, error, retry } = useLeadsPage(
     workspace,
     filters,
     page,

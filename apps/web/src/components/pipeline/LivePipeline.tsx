@@ -27,9 +27,10 @@ import {
   type StageChange,
   type StageChangeDetails
 } from "./useLiveAccounts";
+import { useTeam } from "./useTeam";
 
 // TODO(Vinith): add these when the API supports them: State and Partner filters, a "longest
-// waiting" sort, a "due today or earlier" filter, and rep names (GET /users returns 501).
+// waiting" sort and a "due today or earlier" filter.
 const API_SORTS: Partial<Record<Sort, AccountSort>> = {
   next_callback: "next_callback_asc",
   highest_value: "deal_value_desc",
@@ -58,6 +59,7 @@ function changeFilters(current: PipelineFilterValues, changes: Partial<PipelineF
 export function LivePipeline() {
   const workspace = useCurrentWorkspace();
   const { user } = useSignedInSession();
+  const { repNames } = useTeam(workspace);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [asking, setAsking] = useState<{ account: Account; stage: 0 | 5; error?: string } | null>(null);
   const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set());
@@ -91,8 +93,6 @@ export function LivePipeline() {
   const stages = BOARD_STAGES.filter((stage) => !quick.has("closing") || isClosingStage(stage.code));
   const shownCounts = board.data?.filter(({ stage }) => stages.some(({ code }) => code === stage));
 
-  // TODO(Vinith): use the team's names once GET /users is ready.
-  const repNames = useMemo(() => new Map([[user.uid, "You"]]), [user.uid]);
   // Overdue is judged from when the counts were last loaded, like the numbers beside it.
   const now = useMemo(() => new Date(board.dataUpdatedAt), [board.dataUpdatedAt]);
 

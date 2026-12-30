@@ -25,6 +25,7 @@ import { LoadError, NoMatches } from "./StatusCards";
 import { SummaryCards } from "./SummaryCards";
 import type { Account } from "./types";
 import { useSampleAccounts } from "./useSampleAccounts";
+import { useTeam } from "./useTeam";
 
 const NO_FILTERS: PipelineFilterValues = {
   mineOnly: false,
@@ -38,14 +39,15 @@ const NO_FILTERS: PipelineFilterValues = {
 export function SamplePipeline() {
   const workspace = useCurrentWorkspace();
   const { user } = useSignedInSession();
-  const { data, isError, retry, moveToStage } = useSampleAccounts(workspace);
+  const { accounts, isError, retry, moveToStage } = useSampleAccounts(workspace);
+  const { repNames } = useTeam(workspace);
   const [filters, setFilters] = useState(NO_FILTERS);
 
   const view = useMemo(() => {
-    if (!data) return undefined;
+    if (!accounts) return undefined;
     const now = new Date();
     // The cards and chip counts follow the main filters. The chips narrow only the board.
-    const base = applyBaseFilters(data.accounts, {
+    const base = applyBaseFilters(accounts, {
       ownerUid: filters.mineOnly ? user.uid : null,
       state: filters.state,
       partner: filters.partner
@@ -61,11 +63,9 @@ export function SamplePipeline() {
         openValue: getOpenPipelineValue(base)
       }
     };
-  }, [data, filters, user.uid]);
+  }, [accounts, filters, user.uid]);
 
-  const states = useMemo(() => getStates(data?.accounts ?? []), [data]);
-
-  const repNames = useMemo(() => new Map(data?.reps.map((rep) => [rep.uid, rep.fullName])), [data]);
+  const states = useMemo(() => getStates(accounts ?? []), [accounts]);
 
   const handleStageChange = (account: Account, stage: StageCode) => {
     moveToStage(account.account_id, stage);
@@ -91,17 +91,17 @@ export function SamplePipeline() {
       ) : (
         <PipelineBoard busy={!view}>
           {BOARD_STAGES.map((stage) => {
-            const accounts = view?.visible.filter((account) => account.stage === stage.code);
+            const cards = view?.visible.filter((account) => account.stage === stage.code);
             return (
               <StageColumn
                 key={stage.code}
                 stage={stage}
                 workspace={workspace}
-                totals={accounts && { count: accounts.length, value: sumDealValue(accounts) }}
+                totals={cards && { count: cards.length, value: sumDealValue(cards) }}
               >
-                {!accounts && <ColumnSkeleton />}
-                {accounts?.length === 0 && <EmptyColumn />}
-                {accounts?.map((account) => (
+                {!cards && <ColumnSkeleton />}
+                {cards?.length === 0 && <EmptyColumn />}
+                {cards?.map((account) => (
                   <LeadCard
                     key={account.account_id}
                     account={account}

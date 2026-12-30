@@ -25,7 +25,7 @@ it("gets each page and the total from the server", async () => {
   expect(await screen.findByText("Showing 1–10 of 25 results")).toBeInTheDocument();
   expect(rowNames()).toHaveLength(10);
   expect(screen.queryByText(/sample data/i)).not.toBeInTheDocument();
-  expect(api.requests.map(({ query }) => query)).toEqual([
+  expect(api.sent("/accounts").map(({ query }) => query)).toEqual([
     { workspace: "campus", sort: "last_activity_desc", page: "1", limit: "10" }
   ]);
 
@@ -38,7 +38,7 @@ it("gets each page and the total from the server", async () => {
   expect(screen.getByRole("button", { name: "Page 3" })).toHaveFocus();
   release();
   await waitFor(() => expect(rowNames()).toEqual(["Lead 21", "Lead 22", "Lead 23", "Lead 24", "Lead 25"]));
-  expect(api.requests).toHaveLength(2);
+  expect(api.sent("/accounts")).toHaveLength(2);
 });
 
 it("filters on the server and goes back to page 1", async () => {
@@ -51,7 +51,7 @@ it("filters on the server and goes back to page 1", async () => {
   await choose("Rep", "Me");
   await choose("Callback due", "Overdue");
   expect(await screen.findByText("No leads match these filters")).toBeInTheDocument();
-  expect(api.requests.at(-1)?.query).toEqual({
+  expect(api.sent("/accounts").at(-1)?.query).toEqual({
     workspace: "campus",
     stage: "4",
     assigned_rep_uid: "u1",
@@ -65,18 +65,52 @@ it("filters on the server and goes back to page 1", async () => {
   expect(await screen.findByText("Showing 1–10 of 26 results")).toBeInTheDocument();
 });
 
-it("offers only the rep choices and filters the API supports", async () => {
-  startFakeApi([
-    makeAccount(1, { assigned_rep_uid: "u1" }),
-    makeAccount(2, { assigned_rep_uid: "someone-else" }),
-    makeAccount(3)
-  ]);
+const ownedLeads = () => [
+  makeAccount(1, { assigned_rep_uid: "u1" }),
+  makeAccount(2, { assigned_rep_uid: "r1" }),
+  makeAccount(3, { assigned_rep_uid: "left-the-company" }),
+  makeAccount(4)
+];
+
+it("shows admins the team's names, and offers only the filters the API supports", async () => {
+  const api = startFakeApi(ownedLeads());
   renderApp({ role: "admin" }, "/campus/leads");
   await screen.findAllByRole("rowheader");
   const rows = within(table());
+  expect(await rows.findByText("Rohan Kapoor")).toBeInTheDocument();
   for (const rep of ["You", "Another rep", "Unassigned"]) expect(rows.getByText(rep)).toBeInTheDocument();
   expect(screen.queryByRole("combobox", { name: "State" })).not.toBeInTheDocument();
   expect(screen.queryByRole("combobox", { name: "Partner" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("combobox", { name: "Rep" }));
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+    "All",
+    "Unassigned",
+    "Me",
+    "Alok Verma",
+    "Rohan Kapoor",
+    "Neha Kulkarni"
+  ]);
+  await user.click(screen.getByRole("option", { name: "Rohan Kapoor" }));
+  await waitFor(() => expect(rowNames()).toEqual(["Lead 2"]));
+  expect(api.sent("/accounts").at(-1)?.query.assigned_rep_uid).toBe("r1");
+});
+
+it("still shows the leads when the team's names don't load", async () => {
+  const api = startFakeApi(ownedLeads());
+  api.failWhen = ({ path }) =>
+    path === "/users" ? { status: 403, code: "FORBIDDEN", message: "Access denied." } : undefined;
+  renderApp({ role: "admin" }, "/campus/leads");
+  await screen.findAllByRole("rowheader");
+  await waitFor(() => expect(api.sent("/users")).toHaveLength(1));
+  expect(within(table()).getAllByText("Another rep")).toHaveLength(2);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("doesn't load the team for associates", async () => {
+  const api = startFakeApi(ownedLeads());
+  renderApp({ role: "associate" }, "/campus/leads");
+  await screen.findAllByRole("rowheader");
+  expect(api.sent("/users")).toHaveLength(0);
   await user.click(screen.getByRole("combobox", { name: "Rep" }));
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["All", "Unassigned", "Me"]);
 });
