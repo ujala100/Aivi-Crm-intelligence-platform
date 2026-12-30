@@ -65,3 +65,15 @@ it("shows archive to admins only", async () => {
   expect(screen.getByRole("button", { name: `Edit ${CAMPUS_LEAD}` })).toBeDisabled();
   expect(screen.queryByRole("button", { name: /^Archive/ })).not.toBeInTheDocument();
 });
+
+it("archives a sample lead after asking, and it is gone from Leads too", async () => {
+  renderApp({ role: "admin" }, "/campus/pipeline");
+  await screen.findByText(CAMPUS_LEAD);
+  await user.click(screen.getByRole("button", { name: `Archive ${CAMPUS_LEAD}` }));
+  expect(screen.getByRole("dialog", { name: `Archive ${CAMPUS_LEAD}?` })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Archive lead" }));
+  await waitFor(() => expect(screen.queryByText(CAMPUS_LEAD)).not.toBeInTheDocument());
+
+  await user.click(screen.getByRole("link", { name: "Leads" }));
+  expect(await screen.findByText("Showing 1–10 of 25 results")).toBeInTheDocument();
+});

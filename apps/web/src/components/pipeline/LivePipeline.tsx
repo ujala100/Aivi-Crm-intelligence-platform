@@ -5,7 +5,9 @@ import { toast } from "@/components/ui/toast";
 import { isAdminRole } from "@/lib/access";
 import { ApiError } from "@/lib/apiClient";
 import { useSignedInSession } from "@/lib/session";
+import { ArchiveDialog } from "./ArchiveDialog";
 import { BOARD_STAGES, isClosingStage, type Sort } from "./filters";
+import { focusSoon } from "./focus";
 import { formatRep } from "./format";
 import { LeadCard, stageSelectId } from "./LeadCard";
 import { UNASSIGNED } from "./leadFilters";
@@ -62,6 +64,7 @@ export function LivePipeline() {
   const { repNames } = useTeam(workspace);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [asking, setAsking] = useState<{ account: Account; stage: 0 | 5; error?: string } | null>(null);
+  const [archiving, setArchiving] = useState<Account | null>(null);
   const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set());
   const { mutateAsync: changeStage } = useChangeStage();
   const boardRef = useRef<HTMLDivElement>(null);
@@ -102,15 +105,6 @@ export function LivePipeline() {
       if (saving) next.add(id);
       else next.delete(id);
       return next;
-    });
-
-  // Wait for React to finish, then keep keyboard users where they were working.
-  const focusSoon = (...ids: string[]) =>
-    setTimeout(() => {
-      for (const id of ids) {
-        const element = document.getElementById(id);
-        if (element) return element.focus({ preventScroll: true });
-      }
     });
 
   const submit = async (change: StageChange) => {
@@ -191,10 +185,10 @@ export function LivePipeline() {
                     key={account.account_id}
                     account={account}
                     repName={formatRep(repNames, account.assigned_rep_uid)}
-                    canArchive={isAdminRole(user.role)}
                     now={now}
                     saving={savingIds.has(account.account_id)}
                     onStageChange={handleStageChange}
+                    onArchive={isAdminRole(user.role) ? setArchiving : undefined}
                   />
                 )}
               />
@@ -213,6 +207,7 @@ export function LivePipeline() {
           onCancel={cancelAsking}
         />
       )}
+      {archiving && <ArchiveDialog account={archiving} onClose={() => setArchiving(null)} />}
     </div>
   );
 }

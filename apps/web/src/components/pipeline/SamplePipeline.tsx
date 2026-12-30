@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toast";
 import { isAdminRole } from "@/lib/access";
 import { useSignedInSession } from "@/lib/session";
+import { ArchiveDialog } from "./ArchiveDialog";
 import {
   applyBaseFilters,
   applyQuickFilters,
@@ -16,6 +17,7 @@ import {
   sortAccounts,
   sumDealValue
 } from "./filters";
+import { focusSoon } from "./focus";
 import { formatRep } from "./format";
 import { LeadCard } from "./LeadCard";
 import { PipelineBoard } from "./PipelineBoard";
@@ -42,6 +44,7 @@ export function SamplePipeline() {
   const { accounts, isError, retry, moveToStage } = useSampleAccounts(workspace);
   const { repNames } = useTeam(workspace);
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [archiving, setArchiving] = useState<Account | null>(null);
 
   const view = useMemo(() => {
     if (!accounts) return undefined;
@@ -71,7 +74,7 @@ export function SamplePipeline() {
     moveToStage(account.account_id, stage);
     toast.success(`${account.name} moved to ${STAGES[stage]?.labels[workspace]}`);
     // The card leaves this column, so keep keyboard users where they were working.
-    setTimeout(() => document.getElementById(stageColumnId(account.stage))?.focus({ preventScroll: true }));
+    focusSoon(stageColumnId(account.stage));
   };
 
   if (isError) return <LoadError title="The pipeline didn’t load" onRetry={() => void retry()} />;
@@ -106,9 +109,9 @@ export function SamplePipeline() {
                     key={account.account_id}
                     account={account}
                     repName={formatRep(repNames, account.assigned_rep_uid)}
-                    canArchive={isAdminRole(user.role)}
                     now={view!.now}
                     onStageChange={handleStageChange}
+                    onArchive={isAdminRole(user.role) ? setArchiving : undefined}
                   />
                 ))}
               </StageColumn>
@@ -116,6 +119,7 @@ export function SamplePipeline() {
           })}
         </PipelineBoard>
       )}
+      {archiving && <ArchiveDialog account={archiving} onClose={() => setArchiving(null)} />}
     </div>
   );
 }

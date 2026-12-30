@@ -1,0 +1,59 @@
+import type { Workspace } from "@aivi/shared";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { ApiError, useApiClient, type ApiResult } from "@/lib/apiClient";
+import { queryKeys } from "@/lib/queryKeys";
+import { useSignedInSession } from "@/lib/session";
+import { isSampleMode } from "./dataMode";
+import type { Account } from "./types";
+import { useSampleActions } from "./useSampleAccounts";
+
+/**
+ * What admins can do to leads. Each one finishes only after the affected data has been
+ * fetched again, and throws if the server refuses.
+ */
+export interface LeadActions {
+  archive: (account: Account) => Promise<void>;
+}
+
+/** True when a lead was already archived, so the screen was out of date. */
+export function isAlreadyGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
+function useLiveActions(workspace: Workspace): LeadActions {
+  const api = useApiClient();
+  const queryClient = useQueryClient();
+  const { user } = useSignedInSession();
+  const { uid } = user;
+
+  // Only what is on screen is fetched now. The rest is fetched when it is next opened.
+  const refresh = (queryKey: QueryKey) => queryClient.invalidateQueries({ queryKey });
+  const refreshAll = () => refresh(queryKeys.accounts(uid, workspace));
+
+  async function send<T>(request: Promise<ApiResult<T>>): Promise<T> {
+    try {
+      return (await request).data;
+    } catch (error) {
+      if (isAlreadyGone(error)) await refreshAll();
+      throw error;
+    }
+  }
+
+  return {
+    archive: async ({ account_id, stage }) => {
+      await send(api.delete(`/accounts/${account_id}`));
+      await Promise.all([
+        refresh(queryKeys.stageCounts(uid, workspace)),
+        refresh(queryKeys.stageAccounts(uid, workspace, stage)),
+        refresh(queryKeys.accountList(uid, workspace))
+      ]);
+    }
+  };
+}
+
+/** The admin actions, sent to the real API or, in sample mode, applied to the invented leads. */
+export function useLeadActions(workspace: Workspace): LeadActions {
+  const live = useLiveActions(workspace);
+  const sample = useSampleActions(workspace);
+  return isSampleMode() ? sample : live;
+}

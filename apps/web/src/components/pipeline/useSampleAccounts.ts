@@ -4,15 +4,40 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSignedInSession } from "@/lib/session";
 import type { Account } from "./types";
+import type { LeadActions } from "./useLeadActions";
+
+/** Changes the invented leads in the browser's memory. Nothing is saved. */
+function useSampleChange(workspace: Workspace) {
+  const { user } = useSignedInSession();
+  const queryClient = useQueryClient();
+  const { uid } = user;
+  return useCallback(
+    (change: (accounts: Account[]) => Account[]) =>
+      queryClient.setQueryData<Account[]>(
+        queryKeys.accountList(uid, workspace),
+        (accounts) => accounts && change(accounts)
+      ),
+    [queryClient, uid, workspace]
+  );
+}
+
+/** The admin actions for sample mode, following the same rules as the server. */
+export function useSampleActions(workspace: Workspace): LeadActions {
+  const change = useSampleChange(workspace);
+  return {
+    archive: async ({ account_id: id }) => {
+      change((accounts) => accounts.filter((account) => account.account_id !== id));
+    }
+  };
+}
 
 /** Invented leads for sample mode. Live mode uses `useLiveAccounts.ts`. */
 export function useSampleAccounts(workspace: Workspace, { enabled = true } = {}) {
   const { user } = useSignedInSession();
-  const queryClient = useQueryClient();
-  const { uid } = user;
+  const change = useSampleChange(workspace);
 
   const query = useQuery({
-    queryKey: queryKeys.accountList(uid, workspace),
+    queryKey: queryKeys.accountList(user.uid, workspace),
     queryFn: async (): Promise<Account[]> => {
       // Same check as `isSampleMode`, written out so production builds drop this import.
       if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_AUTH === "true") {
@@ -29,15 +54,15 @@ export function useSampleAccounts(workspace: Workspace, { enabled = true } = {})
 
   const moveToStage = useCallback(
     (accountId: string, stage: StageCode) => {
-      queryClient.setQueryData<Account[]>(queryKeys.accountList(uid, workspace), (accounts) =>
-        accounts?.map((account) =>
+      change((accounts) =>
+        accounts.map((account) =>
           account.account_id === accountId
             ? { ...account, stage, stage_key: getStageKey(stage), last_activity_at: new Date().toISOString() }
             : account
         )
       );
     },
-    [queryClient, uid, workspace]
+    [change]
   );
 
   return {

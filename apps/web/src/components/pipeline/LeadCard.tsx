@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { BOARD_STAGES, isOverdue } from "./filters";
+import { archiveButtonId } from "./focus";
 import { formatDate, formatPhone, formatPlan } from "./format";
 import { DialButton } from "./DialButton";
 import type { Account } from "./types";
@@ -16,7 +17,8 @@ export const stageSelectId = (accountId: string) => `stage-select-${accountId}`;
 interface LeadCardProps {
   account: Account;
   repName: string;
-  canArchive: boolean;
+  /** Undefined hides the archive button, for people who may not archive. */
+  onArchive?: (account: Account) => void;
   now: Date;
   /** A stage change is waiting for the server. */
   saving?: boolean;
@@ -32,7 +34,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function LeadCard({ account, repName, canArchive, now, saving = false, onStageChange }: LeadCardProps) {
+export function LeadCard({ account, repName, now, saving = false, onStageChange, onArchive }: LeadCardProps) {
   const { workspace, name, next_callback_at: callbackAt } = account;
   const location = [account.city, account.state_region].filter(Boolean).join(", ");
   const overdue = isOverdue(account, now);
@@ -43,18 +45,20 @@ export function LeadCard({ account, repName, canArchive, now, saving = false, on
       <Card className="space-y-3 p-3.5 text-xs">
         <div className="flex items-start justify-between gap-2">
           <h3 className="text-sm leading-snug font-semibold">{name}</h3>
-          {/* TODO(Priyanshi): connect the edit and archive pop-ups, then remove `disabled`. */}
+          {/* TODO(Priyanshi): connect the edit pop-up, then remove `disabled`. */}
           <div className="-mt-1 -mr-1 flex shrink-0">
             <Button variant="ghost" size="icon" className="size-7" disabled title="Coming soon" aria-label={`Edit ${name}`}>
               <PencilIcon className="size-3.5" />
             </Button>
-            {canArchive && (
+            {onArchive && (
               <Button
+                id={archiveButtonId(account.account_id)}
                 variant="ghost"
                 size="icon"
                 className="size-7"
-                disabled
-                title="Coming soon"
+                disabled={saving}
+                title="Archive"
+                onClick={() => onArchive(account)}
                 aria-label={`Archive ${name}`}
               >
                 <ArchiveIcon className="size-3.5" />

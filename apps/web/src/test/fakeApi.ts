@@ -2,10 +2,12 @@ import { STAGES, type StageCode, type Workspace } from "@aivi/shared";
 import { vi } from "vitest";
 import type { Account, TeamMember } from "@/components/pipeline/types";
 
+const HOUR = 3_600_000;
 const BASE_URL = "http://api.invalid/api/crm";
 
 export function makeAccount(id: number, changes: Partial<Account> = {}): Account {
   const stage = changes.stage ?? 1;
+  const anHourAgo = new Date(Date.now() - HOUR).toISOString();
   return {
     account_id: String(id),
     workspace: "campus",
@@ -14,7 +16,7 @@ export function makeAccount(id: number, changes: Partial<Account> = {}): Account
     stage_key: STAGES[stage]!.key,
     assigned_rep_uid: null,
     claimed_at: null,
-    last_activity_at: "2026-12-28T06:00:00.000Z",
+    last_activity_at: anHourAgo,
     next_callback_at: null,
     primary_contact_name: "Asha Rao",
     primary_contact_role: null,
@@ -43,7 +45,7 @@ export function makeAccount(id: number, changes: Partial<Account> = {}): Account
     closed_won_at: null,
     version: 1,
     created_at: "2026-12-01T06:00:00.000Z",
-    updated_at: "2026-12-28T06:00:00.000Z",
+    updated_at: anHourAgo,
     ...changes
   };
 }
@@ -64,6 +66,11 @@ export interface FakeFailure {
 
 const ok = (data: unknown, pagination?: object) =>
   Response.json({ ok: true, data, meta: { requestId: "test", ...(pagination && { pagination }) } });
+
+const fail = ({ status, code, message }: FakeFailure) =>
+  Response.json({ ok: false, error: { code, message, requestId: "test" } }, { status });
+
+const ALREADY_ARCHIVED = { status: 404, code: "NOT_FOUND", message: "Account not found or already archived." };
 
 export const TEAM: TeamMember[] = [
   { uid: "a1", fullName: "Alok Verma", role: "admin", assignedProducts: ["campus"] },
@@ -126,6 +133,12 @@ export function startFakeApi(accounts: Account[]) {
     if (method === "GET" && path === "/users") {
       return ok({ users: TEAM.filter((member) => member.assignedProducts.includes(query.workspace as Workspace)) });
     }
+    const archivedId = /^\/accounts\/(\d+)$/.exec(path)?.[1];
+    if (method === "DELETE" && archivedId) {
+      if (!api.accounts.some((row) => row.account_id === archivedId)) return fail(ALREADY_ARCHIVED);
+      api.accounts = api.accounts.filter((row) => row.account_id !== archivedId);
+      return ok({ accountId: Number(archivedId), archived: true });
+    }
     const id = /^\/accounts\/(\d+)\/transition$/.exec(path)?.[1];
     const account = api.accounts.find((row) => row.account_id === id);
     if (method === "POST" && account && body) {
@@ -151,9 +164,7 @@ export function startFakeApi(accounts: Account[]) {
     requests.push(request);
     await api.holdWhen(request);
     const failure = api.failWhen(request);
-    if (!failure) return answer(request);
-    const { status, code, message } = failure;
-    return Response.json({ ok: false, error: { code, message, requestId: "test" } }, { status });
+    return failure ? fail(failure) : answer(request);
   });
   return api;
 }

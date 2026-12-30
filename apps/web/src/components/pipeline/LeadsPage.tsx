@@ -6,11 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { isAdminRole } from "@/lib/access";
 import { useSignedInSession } from "@/lib/session";
+import { ArchiveDialog } from "./ArchiveDialog";
+import { focusSoon, SELECT_PAGE_ID } from "./focus";
 import { NO_LEAD_FILTERS, type LeadFilterValues } from "./leadFilters";
 import { LeadsFilters } from "./LeadsFilters";
-import { LeadsTable, SELECT_PAGE_ID } from "./LeadsTable";
+import { LeadsTable } from "./LeadsTable";
 import { Pagination } from "./Pagination";
 import { LoadError, NoLeads, NoMatches, RefreshError } from "./StatusCards";
+import type { Account } from "./types";
 import { useLeadsPage } from "./useLeadsPage";
 import { useTeam } from "./useTeam";
 
@@ -29,9 +32,10 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
   const { user } = useSignedInSession();
   const [filters, setFilters] = useState<LeadFilterValues>({ ...NO_LEAD_FILTERS, search: initialSearch });
   const [page, setPage] = useState(1);
+  const [archiving, setArchiving] = useState<Account | null>(null);
   const [selectedIds, setSelectedIds] = useState(NONE);
   const { repNames, reps } = useTeam(workspace);
-  const canUseBulkActions = isAdminRole(user.role);
+  const isAdmin = isAdminRole(user.role);
 
   const { isSample, accounts, total, states, now, error, retry } = useLeadsPage(
     workspace,
@@ -67,7 +71,7 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
   const clearSelection = () => {
     setSelectedIds(NONE);
     // This button disappears, so keep keyboard users at the table.
-    document.getElementById(SELECT_PAGE_ID)?.focus();
+    focusSoon(SELECT_PAGE_ID);
   };
 
   return (
@@ -82,7 +86,7 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
         reps={reps}
         resultCount={total}
       />
-      {canUseBulkActions && selectedIds.size > 0 && (
+      {isAdmin && selectedIds.size > 0 && (
         <div
           role="group"
           aria-label="Bulk actions"
@@ -117,12 +121,22 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
             accounts={accounts}
             repNames={repNames}
             now={now}
-            selection={canUseBulkActions ? { ids: selectedIds, onChange: changeSelection } : undefined}
+            selection={isAdmin ? { ids: selectedIds, onChange: changeSelection } : undefined}
+            onArchive={isAdmin ? setArchiving : undefined}
           />
           {total !== undefined && (
             <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
           )}
         </Card>
+      )}
+      {archiving && (
+        <ArchiveDialog
+          account={archiving}
+          onClose={(removed) => {
+            setArchiving(null);
+            if (removed) changeSelection([archiving.account_id], false);
+          }}
+        />
       )}
     </div>
   );

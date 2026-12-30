@@ -1,17 +1,19 @@
 import { STAGES, type Workspace } from "@aivi/shared";
+import { ArchiveIcon } from "lucide-react";
 import { WORKSPACE_LABELS } from "@/components/layout/workspaceLabels";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { isOverdue } from "./filters";
+import { archiveButtonId, SELECT_PAGE_ID } from "./focus";
 import { formatAgo, formatDate, formatInr, formatPhone, formatPlanName, formatRep, formatStateCode } from "./format";
 import { STAGE_STYLES } from "./stageStyles";
 import { DialButton } from "./DialButton";
 import type { Account } from "./types";
 
-export const SELECT_PAGE_ID = "select-page";
 const SKELETON_ROWS = 6;
 
 interface LeadsTableProps {
@@ -24,9 +26,11 @@ interface LeadsTableProps {
   selection:
     | { ids: ReadonlySet<string>; onChange: (accountIds: string[], selected: boolean) => void }
     | undefined;
+  /** Undefined hides the archive buttons, for people who may not archive. */
+  onArchive?: (account: Account) => void;
 }
 
-export function LeadsTable({ workspace, accounts, repNames, now, selection }: LeadsTableProps) {
+export function LeadsTable({ workspace, accounts, repNames, now, selection, onArchive }: LeadsTableProps) {
   const pageIds = accounts?.map((account) => account.account_id) ?? [];
   const selectedOnPage = pageIds.filter((id) => selection?.ids.has(id)).length;
   const allSelected = pageIds.length > 0 && selectedOnPage === pageIds.length;
@@ -67,13 +71,18 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection }: Le
               {heading}
             </TableHead>
           ))}
+          {onArchive && (
+            <TableHead className="w-10">
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
         {!accounts &&
           Array.from({ length: SKELETON_ROWS }, (_, row) => (
             <TableRow key={row}>
-              <TableCell colSpan={headings.length + (selection ? 1 : 0)}>
+              <TableCell colSpan={headings.length + (selection ? 1 : 0) + (onArchive ? 1 : 0)}>
                 <Skeleton className="h-5" />
               </TableCell>
             </TableRow>
@@ -121,6 +130,21 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection }: Le
               <TableCell className="text-right text-muted-foreground tabular-nums">
                 <time dateTime={account.last_activity_at}>{formatAgo(account.last_activity_at, now)}</time>
               </TableCell>
+              {onArchive && (
+                <TableCell>
+                  <Button
+                    id={archiveButtonId(id)}
+                    variant="ghost"
+                    size="icon"
+                    className="size-7"
+                    title="Archive"
+                    aria-label={`Archive ${name}`}
+                    onClick={() => onArchive(account)}
+                  >
+                    <ArchiveIcon className="size-3.5" />
+                  </Button>
+                </TableCell>
+              )}
             </TableRow>
           );
         })}
