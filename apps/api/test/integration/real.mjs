@@ -12,6 +12,7 @@ const stateSql="SELECT account_id,stage,version,assigned_rep_uid,archived_at,lin
 const fixtureUsersSql="SELECT uid FROM crm_users WHERE starts_with(uid,$1||'_') ORDER BY uid";
 const blocks="SELECT $1::integer=ANY(pg_catalog.pg_blocking_pids($2::integer)) AS blocked,pg_backend_pid() AS observer";
 const existence="SELECT count(*)::integer n FROM crm_accounts WHERE name=$1";
+const today="SELECT date_ist::text, sign_in_at, sign_out_at, last_seen_at, total_shift_minutes, status FROM crm_attendance WHERE uid = $1 AND date_ist = $2::date";
 // Database-enforced CHECK, distinct from an application validation error.
 const incompatible="UPDATE crm_accounts SET security_score=101 WHERE account_id=$1 AND import_batch_id=$2";
 const normalize=t=>t.trim().replace(/\s+/g," ");
@@ -22,7 +23,7 @@ export function policy(run,ids,uids){
   const permit=text=>{
     const q=normalize(text);
     if(/[;\0]|--|\/\*/.test(text))return false;
-    return [stateSql,fixtureUsersSql,blocks,existence,incompatible,"SELECT 1"].includes(text)||
+    return q===today||[stateSql,fixtureUsersSql,blocks,existence,incompatible,"SELECT 1"].includes(text)||
       appSelect.test(q)||/^INSERT INTO crm_(activity_logs|call_logs|accounts) \(/.test(q)||
       /^UPDATE crm_accounts SET /.test(q);
   };
@@ -31,6 +32,7 @@ export function policy(run,ids,uids){
   function authorize(text,v,ctx){
     assert(permit(text));
     const q=normalize(text);
+    if(q===today){user(v[0]);assert(/^\d{4}-\d{2}-\d{2}$/.test(v[1]));return;}
     if(text===stateSql)return assert.equal(v[0],run);
     if(text===fixtureUsersSql)return assert.equal(v[0],run);
     if(text===existence)return assert.equal(v[0],scratch);
