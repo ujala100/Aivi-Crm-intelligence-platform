@@ -18,7 +18,7 @@ import {
 } from "@aivi/shared";
 import { getPool, withTransaction } from "../db/pool.js";
 import { requireFirebaseAuth, type AuthenticatedUser } from "../middleware/authJwt.js";
-import { canAccessWorkspace, canAttemptTransition, canEditLead, canViewLead, requireRoles } from "../middleware/rbac.js";
+import { canAccessWorkspace, canAttemptTransition, canClaimOpenPoolLead, canEditLead, canViewLead, requireRoles } from "../middleware/rbac.js";
 import { broadcastSseEvent } from "../services/sseBus.js";
 import {
   appendAssociateScope,
@@ -873,18 +873,45 @@ accountsRouter.post("/:id/transition", async (req, res, next) => {
     const body = transitionStageSchema.parse(req.body);
 
     const txResult = await withTransaction(async (client) => {
+      // READ COMMITTED: observe eligibility before waiting, never authorize
+      // a write from this observation. Only the locked row can authorize it.
       type Lead = LockedAccountSnapshot & { archived_at: Date | null };
       const snapshot = `SELECT account_id, workspace, stage, assigned_rep_uid, version, archived_at,
                 phone_normalized, linkedin_url,
                 demo_scheduled_at, mou_sent_at, mou_signed_at, pilot_started_at, closed_won_at
          FROM crm_accounts
          WHERE account_id = $1 AND archived_at IS NULL`;
+      const observed = user.role === "associate" && body.to_stage >= 2
+        ? (await client.query<Lead>(snapshot + " AND stage = 1 AND assigned_rep_uid IS NULL", [accountId])).rows[0]
+        : undefined;
       const lockedRes = await client.query<Lead>(snapshot + " FOR UPDATE", [accountId]);
       const locked = lockedRes.rows[0];
       if (!locked) {
         throw new AppError(404, "NOT_FOUND", "Account not found.");
       }
+      // A competing claim may have changed ownership while this request waited.
       if (!canAttemptTransition(user, locked)) {
+        if (observed && canClaimOpenPoolLead(user, observed) && observed.version === body.version &&
+            locked.workspace === observed.workspace && locked.version === observed.version + 1 &&
+            locked.stage >= 2 && locked.stage <= 10 && locked.assigned_rep_uid &&
+            locked.assigned_rep_uid !== user.uid) {
+          // The earlier request must itself have passed the blueprint gates.
+          try {
+            evaluateStageTransition(observed, user, { ...body, to_stage: body.to_stage as StageCode });
+          } catch (error) {
+            if (!(error instanceof AppError)) throw error;
+            throw new AppError(403, "FORBIDDEN", "Access denied.");
+          }
+          // NOW() is transaction-stable. A bulk assignment or edit is not a claim.
+          const proof = await client.query(
+            `SELECT 1 FROM crm_activity_logs WHERE account_id = $1 AND workspace = $2
+               AND actor_uid = $3 AND action_type = 'account.claimed'
+               AND from_stage = 1 AND to_stage = $4
+               AND created_at = (SELECT claimed_at FROM crm_accounts WHERE account_id = $1)
+             LIMIT 1`, [accountId, locked.workspace, locked.assigned_rep_uid, locked.stage]
+          );
+          if (proof.rows.length) throw new AppError(409, "STAGE_CLAIM_CONFLICT", "Claim conflict.");
+        }
         throw new AppError(403, "FORBIDDEN", "Access denied.");
       }
 
