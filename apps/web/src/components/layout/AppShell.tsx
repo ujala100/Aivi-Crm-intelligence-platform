@@ -4,10 +4,12 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { getAllowedWorkspaces, isWorkspace } from "@/lib/access";
 import { useSignedInSession } from "@/lib/session";
 import { MessagePage } from "@/pages/MessagePage";
-import { canSeeNavItem, DEFAULT_PAGE, NAV_ITEMS } from "./navigation";
+import { canSeeNavItem, DEFAULT_PAGE, getNavLabel, NAV_ITEMS } from "./navigation";
 import { Sidebar } from "./Sidebar";
 import { RolePreview } from "./RolePreview";
 import { TopBar } from "./TopBar";
+import { GlassRibbon } from "./GlassRibbon";
+import { CommandSearchDialog } from "./CommandSearchDialog";
 import { CurrentWorkspaceContext } from "./useCurrentWorkspace";
 
 /** Checks the workspace in the URL, then draws the sidebar and top bar around the page. */
@@ -17,15 +19,27 @@ export function AppShell() {
   const navigate = useNavigate();
   const { user, signOut } = useSignedInSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const pageId = pathname.split("/")[2] || DEFAULT_PAGE;
   const page = NAV_ITEMS.find((item) => item.id === pageId);
-  const title = page?.label ?? "Page not found";
+  const title = page && isWorkspace(params.workspace) ? getNavLabel(page, params.workspace) : "Page not found";
 
   useEffect(() => {
     document.title = `${title} · Revenue OS`;
   }, [title]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const workspace = params.workspace;
   if (!isWorkspace(workspace)) return <Navigate to="/" replace />;
@@ -65,6 +79,7 @@ export function AppShell() {
         Skip to content
       </a>
       <div className="app-shell-ambient relative isolate flex min-h-dvh bg-sidebar">
+        <GlassRibbon />
         <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 lg:block">
           <Sidebar {...sidebarProps} />
         </aside>
@@ -90,6 +105,7 @@ export function AppShell() {
             primaryAction={page?.primaryAction ?? "add_account"}
             menuButtonRef={menuButtonRef}
             onOpenMenu={() => setMenuOpen(true)}
+            onOpenSearch={() => setSearchOpen(true)}
           />
           {/* The key remounts the page on a workspace switch, so no state or data carries over. */}
           <main key={workspace} id="main" tabIndex={-1} className="flex-1 p-4 outline-none lg:p-7">
@@ -100,6 +116,7 @@ export function AppShell() {
             )}
           </main>
         </div>
+        <CommandSearchDialog open={searchOpen} onOpenChange={setSearchOpen} workspace={workspace} />
       </div>
     </CurrentWorkspaceContext>
   );

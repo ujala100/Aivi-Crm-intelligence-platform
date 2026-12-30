@@ -7,13 +7,13 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        neutral: "bg-slate-100 text-slate-700",
-        purple: "bg-violet-100 text-violet-800",
-        pink: "bg-pink-100 text-pink-800",
-        blue: "bg-sky-100 text-sky-800",
-        green: "bg-emerald-100 text-emerald-800",
-        amber: "bg-amber-100 text-amber-900",
-        red: "bg-red-100 text-red-800"
+        neutral: "bg-muted text-muted-foreground",
+        purple: "bg-secondary text-secondary-foreground",
+        pink: "bg-accent text-accent-foreground",
+        blue: "bg-primary/10 text-primary",
+        green: "bg-secondary text-secondary-foreground",
+        amber: "bg-secondary text-secondary-foreground",
+        red: "bg-destructive/10 text-destructive"
       }
     },
     defaultVariants: { variant: "neutral" }

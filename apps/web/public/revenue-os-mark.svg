@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512" role="img" aria-label="Revenue OS">
+  <defs>
+    <linearGradient id="tile" x2=".85" y2="1">
+      <stop stop-color="#62caff"/>
+      <stop offset=".43" stop-color="#3569ef"/>
+      <stop offset="1" stop-color="#4133bf"/>
+    </linearGradient>
+    <linearGradient id="fold" x2=".8" y2="1">
+      <stop stop-color="#7564ee"/>
+      <stop offset=".54" stop-color="#c4adff"/>
+      <stop offset="1" stop-color="#fff1ff"/>
+    </linearGradient>
+    <linearGradient id="stem" x2=".3" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#8beaff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#tile)"/>
+  <path d="M1 38V16A15 15 0 0 1 16 1h32a15 15 0 0 1 15 15v3C38 14 33 32 1 38Z" fill="#fff" opacity=".1"/>
+  <rect x="1" y="1" width="62" height="62" rx="15" stroke="#fff" stroke-opacity=".33" fill="none"/>
+  <path d="M25 31h13l16 21H41Z" fill="url(#fold)"/>
+  <path d="M25 31h13l6 8-10 4Z" fill="#34289e" opacity=".38"/>
+  <path d="M14 52V12h10v31q0 9-10 9Z" fill="url(#stem)"/>
+  <path d="M14 12h21a14 14 0 0 1 0 28H24l7-9h4a5 5 0 0 0 0-10H14Z" fill="white"/>
+</svg>

@@ -6,6 +6,7 @@ interface WorkspaceLabels {
   addAccount: string;
   /** What one lead is, as a column heading. */
   accountNoun: string;
+  dealsLabel: string;
   uploadAgreement: string;
   /** Card button that looks up the right person to contact. */
   findContact: string;
@@ -17,6 +18,7 @@ export const WORKSPACE_LABELS: Record<Workspace, WorkspaceLabels> = {
     productName: "Campus OS",
     addAccount: "Add College",
     accountNoun: "College",
+    dealsLabel: "Deals & MOU",
     uploadAgreement: "Upload MOU",
     findContact: "Google TPO"
   },
@@ -24,6 +26,7 @@ export const WORKSPACE_LABELS: Record<Workspace, WorkspaceLabels> = {
     productName: "HackMyWebsite",
     addAccount: "Add Lead",
     accountNoun: "Company",
+    dealsLabel: "Deals & Agreement",
     uploadAgreement: "Upload Agreement",
     findContact: "Google Founder"
   }

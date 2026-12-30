@@ -2,12 +2,12 @@ import type { ComponentProps } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const cardVariants = cva("rounded-xl border", {
+const cardVariants = cva("rounded-2xl border border-border/60", {
   variants: {
     variant: {
-      default: "bg-card text-card-foreground shadow-xs",
+      default: "bg-card/70 text-card-foreground shadow-sm backdrop-blur-xl",
       /** One per screen at most, for the headline number. */
-      highlight: "border-transparent bg-linear-to-br from-highlight-from to-highlight-to text-white shadow-sm"
+      highlight: "border-transparent bg-linear-to-br from-highlight-from to-highlight-to text-primary-foreground shadow-sm"
     }
   },
   defaultVariants: { variant: "default" }

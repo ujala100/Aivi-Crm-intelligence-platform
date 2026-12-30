@@ -3,7 +3,7 @@ import { LogOutIcon } from "lucide-react";
 import { Link, NavLink } from "react-router";
 import { useSignedInSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { DEFAULT_PAGE, getVisibleNavItems, type NavItem } from "./navigation";
+import { DEFAULT_PAGE, getNavLabel, getVisibleNavItems, NAV_SECTIONS, type NavItem } from "./navigation";
 import { UserCard } from "./UserCard";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
@@ -33,7 +33,7 @@ export function Sidebar({ workspace, pageId, onSignOut, onNavigate }: SidebarPro
         }
       >
         <item.icon aria-hidden />
-        {item.label}
+        {getNavLabel(item, workspace)}
       </NavLink>
     </li>
   );
@@ -45,15 +45,24 @@ export function Sidebar({ workspace, pageId, onSignOut, onNavigate }: SidebarPro
         onClick={onNavigate}
         className="mx-auto rounded-md px-2 text-2xl font-medium tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        Revenue <span className="text-primary">OS</span>
+        <img src="/revenue-os-mark.svg" width="26" height="26" alt="" className="inline-block align-middle" /> Revenue <span className="text-primary">OS</span>
       </Link>
       <WorkspaceSwitcher workspace={workspace} pageId={pageId} onNavigate={onNavigate} />
-      <nav aria-label="Main">
-        <ul className="space-y-1">{items.filter((item) => item.placement !== "footer").map(renderItem)}</ul>
+      <nav aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+        {NAV_SECTIONS.filter((section) => section.id !== "system").map((section) => {
+          const sectionItems = items.filter((item) => item.section === section.id);
+          if (!sectionItems.length) return null;
+          return (
+            <section key={section.id} aria-label={section.label}>
+              <h2 className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{section.label}</h2>
+              <ul className="space-y-1">{sectionItems.map(renderItem)}</ul>
+            </section>
+          );
+        })}
       </nav>
-      <div className="mt-auto space-y-3">
+      <div className="mt-auto space-y-3 border-t border-border/70 pt-3">
         <ul className="space-y-1">
-          {items.filter((item) => item.placement === "footer").map(renderItem)}
+          {items.filter((item) => item.section === "system").map(renderItem)}
           <li>
             <button type="button" onClick={onSignOut} className={cn(itemClass, idleClass)}>
               <LogOutIcon aria-hidden />
