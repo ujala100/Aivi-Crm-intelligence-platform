@@ -5,12 +5,14 @@
   "type": "module",
   "main": "./dist/server.js",
   "scripts": {
+    "test:integration:guards": "node --test test/postgres/testDatabase.test.mjs test/postgres/guardPolicy.test.mjs test/postgres/guardedLease.test.mjs test/postgres/guardLifecycle.test.mjs",
+    "typecheck:integration:guards": "tsc -p test/postgres/tsconfig.json",
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/server.js",
     "import:v3": "node dist/db/import/importV3ToPg.js",
-    "test": "node --test dist/utils/helpers.test.js dist/services/stageBlueprint.test.js dist/db/import/parseV3Export.test.js dist/db/import/importV3ToPg.test.js dist/routes/accounts.test.js dist/routes/analytics.test.js dist/middleware/authJwt.test.js dist/middleware/rbac.test.js dist/routes/webhooks.test.js"
+    "test": "node --test dist/utils/helpers.test.js dist/services/stageBlueprint.test.js dist/services/sseBus.test.js dist/db/import/parseV3Export.test.js dist/db/import/importV3ToPg.test.js dist/routes/accounts.test.js dist/routes/users.test.js dist/routes/analytics.test.js dist/middleware/authJwt.test.js dist/middleware/rbac.test.js dist/routes/webhooks.test.js"
   },
   "dependencies": {
     "@aivi/shared": "*",

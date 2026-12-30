@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { isOverdue } from "./filters";
 import { formatAgo, formatDate, formatInr, formatPhone, formatPlanName, formatRep, formatStateCode } from "./format";
 import { STAGE_STYLES } from "./stageStyles";
+import { DialButton } from "./DialButton";
 import type { Account } from "./types";
 
 export const SELECT_PAGE_ID = "select-page";
@@ -104,7 +105,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection }: Le
               <TableCell title={account.primary_contact_name ?? undefined} className="max-w-36 truncate">
                 {account.primary_contact_name ?? "No contact"}
               </TableCell>
-              <TableCell className="text-muted-foreground tabular-nums">{formatPhone(account.primary_phone)}</TableCell>
+              <TableCell className="text-muted-foreground tabular-nums"><span className="flex items-center gap-1">{formatPhone(account.primary_phone)}<DialButton name={name} phone={account.primary_phone} /></span></TableCell>
               <TableCell>
                 <Badge variant={STAGE_STYLES[account.stage].badge}>{STAGES[account.stage]?.labels[workspace]}</Badge>
               </TableCell>

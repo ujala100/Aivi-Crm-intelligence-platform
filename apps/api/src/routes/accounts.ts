@@ -18,11 +18,10 @@ import {
 } from "@aivi/shared";
 import { getPool, withTransaction } from "../db/pool.js";
 import { requireFirebaseAuth, type AuthenticatedUser } from "../middleware/authJwt.js";
-import { canAccessWorkspace, requireRoles } from "../middleware/rbac.js";
+import { canAccessWorkspace, canAttemptTransition, canClaimOpenPoolLead, canEditLead, canViewLead, requireRoles } from "../middleware/rbac.js";
 import { broadcastSseEvent } from "../services/sseBus.js";
 import {
   appendAssociateScope,
-  assertCanAccessAccount,
   evaluateStageTransition,
   type LockedAccountSnapshot
 } from "../services/stageBlueprint.js";
@@ -359,14 +358,6 @@ accountsRouter.post(
       const uniqueIds = [...new Set(body.account_ids)].sort((a, b) => a - b);
 
       const updated = await withTransaction(async (client) => {
-        const repRes = await client.query<{ uid: string; is_active: boolean }>(
-          `SELECT uid, is_active FROM crm_users WHERE uid = $1`,
-          [body.assigned_rep_uid]
-        );
-        if (!repRes.rows[0] || !repRes.rows[0].is_active) {
-          throw new AppError(422, "VALIDATION_ERROR", "Target associate does not exist or is inactive.");
-        }
-
         // Lock rows in ascending account_id order to prevent deadlocks
         const locked = await client.query<{
           account_id: string;
@@ -392,6 +383,23 @@ accountsRouter.post(
 
         for (const row of locked.rows) {
           assertWorkspaceAccess(actor, row.workspace);
+        }
+
+        // Read eligibility after any wait for the account locks. Runtime has
+        // SELECT only on users, so never request a user-row update lock.
+        const { rows: [target] } = await client.query<{
+          uid: string; role: AuthenticatedUser["role"]; assigned_products: string[];
+          is_active: boolean; email: string; full_name: string;
+        }>(
+          `SELECT uid, role, assigned_products, is_active, email, full_name
+           FROM crm_users WHERE uid = $1`, [body.assigned_rep_uid]
+        );
+        if (!target || target.uid !== body.assigned_rep_uid || target.is_active !== true ||
+            target.role !== "associate" || !locked.rows.every(row => canAccessWorkspace({
+              uid: target.uid, role: target.role, assignedProducts: target.assigned_products,
+              email: target.email, fullName: target.full_name
+            }, row.workspace))) {
+          throw new AppError(422, "VALIDATION_ERROR", "Ineligible assignment target.");
         }
 
         await client.query(
@@ -573,17 +581,19 @@ accountsRouter.post("/", async (req, res, next) => {
       // Soft duplicate check (DN-07 default: warn & return possibleDuplicates)
       let possibleDuplicates: { account_id: string; name: string; stage: number }[] = [];
       if (phoneNorm || domainNorm) {
+        const filters = ["workspace = $1", "archived_at IS NULL"];
+        const values: unknown[] = [body.workspace, phoneNorm, domainNorm];
+        appendAssociateScope(filters, values, user);
         const dupRes = await client.query<{ account_id: string; name: string; stage: number }>(
           `SELECT account_id, name, stage
            FROM crm_accounts
-           WHERE workspace = $1
-             AND archived_at IS NULL
+           WHERE ${filters.join(" AND ")}
              AND (
                ($2::text IS NOT NULL AND phone_normalized = $2)
                OR ($3::text IS NOT NULL AND website_domain = $3)
              )
            LIMIT 10`,
-          [body.workspace, phoneNorm, domainNorm]
+          values
         );
         possibleDuplicates = dupRes.rows;
       }
@@ -648,33 +658,22 @@ accountsRouter.get("/:id", async (req, res, next) => {
     const user = res.locals.user!;
     const accountId = accountIdParamSchema.parse(req.params.id);
 
-    const accRes = await getPool().query(
-      `SELECT * FROM crm_accounts WHERE account_id = $1 AND archived_at IS NULL`,
-      [accountId]
-    );
-    const account = accRes.rows[0] as LockedAccountSnapshot | undefined;
-    if (!account) {
-      throw new AppError(404, "NOT_FOUND", "Account not found.");
-    }
-    assertWorkspaceAccess(user, account.workspace);
-    assertCanAccessAccount(account, user);
-
-    const [callsRes, activityRes] = await Promise.all([
-      getPool().query(
-        `SELECT * FROM crm_call_logs WHERE account_id = $1 ORDER BY created_at DESC LIMIT 20`,
-        [accountId]
-      ),
-      getPool().query(
-        `SELECT * FROM crm_activity_logs WHERE account_id = $1 ORDER BY created_at DESC LIMIT 20`,
-        [accountId]
-      )
-    ]);
-
-    sendSuccess(res, {
-      account,
-      recentCalls: callsRes.rows,
-      recentActivity: activityRes.rows
+    const data = await withTransaction(async client => {
+      const { rows: [account] } = await client.query(
+        `SELECT * FROM crm_accounts WHERE account_id = $1 AND archived_at IS NULL FOR SHARE`, [accountId]
+      );
+      if (!account) throw new AppError(404, "NOT_FOUND", "Account not found.");
+      if (!canViewLead(user, account)) throw new AppError(403, "FORBIDDEN", "Access denied.");
+      const params = [accountId, account.workspace];
+      const calls = await client.query(
+        `SELECT * FROM crm_call_logs WHERE account_id = $1 AND workspace = $2 ORDER BY created_at DESC LIMIT 20`, params
+      );
+      const activity = await client.query(
+        `SELECT * FROM crm_activity_logs WHERE account_id = $1 AND workspace = $2 ORDER BY created_at DESC LIMIT 20`, params
+      );
+      return { account, recentCalls: calls.rows, recentActivity: activity.rows };
     });
+    sendSuccess(res, data);
   } catch (err) {
     next(err);
   }
@@ -694,14 +693,9 @@ accountsRouter.patch("/:id", async (req, res, next) => {
         `SELECT * FROM crm_accounts WHERE account_id = $1 AND archived_at IS NULL FOR UPDATE`,
         [accountId]
       );
-      const existing = existingRes.rows[0] as
-        | (LockedAccountSnapshot & Record<string, unknown>)
-        | undefined;
-      if (!existing) {
-        throw new AppError(404, "NOT_FOUND", "Account not found.");
-      }
-      assertWorkspaceAccess(user, existing.workspace);
-      assertCanAccessAccount(existing, user);
+      const existing = existingRes.rows[0];
+      if (!existing) throw new AppError(404, "NOT_FOUND", "Account not found.");
+      if (!canEditLead(user, existing)) throw new AppError(403, "FORBIDDEN", "Access denied.");
 
       if (existing.version !== body.version) {
         throw new AppError(
@@ -801,26 +795,38 @@ accountsRouter.delete(
       const accountId = accountIdParamSchema.parse(req.params.id);
 
       const archived = await withTransaction(async (client) => {
-        const resUpd = await client.query<{ account_id: string; workspace: Workspace; stage: number }>(
+        const accountRes = await client.query<{ account_id: string; workspace: Workspace; stage: number }>(
+          `SELECT account_id, workspace, stage
+           FROM crm_accounts
+           WHERE account_id = $1 AND archived_at IS NULL
+           FOR UPDATE`,
+          [accountId]
+        );
+        const account = accountRes.rows[0];
+        if (!account) {
+          throw new AppError(404, "NOT_FOUND", "Account not found or already archived.");
+        }
+        assertWorkspaceAccess(user, account.workspace);
+
+        const archivedRes = await client.query<{ account_id: string }>(
           `UPDATE crm_accounts
            SET archived_at = NOW(), version = version + 1
            WHERE account_id = $1 AND archived_at IS NULL
-           RETURNING account_id, workspace, stage`,
+           RETURNING account_id`,
           [accountId]
         );
-        const row = resUpd.rows[0];
-        if (!row) {
+        const archivedAccount = archivedRes.rows[0];
+        if (!archivedAccount) {
           throw new AppError(404, "NOT_FOUND", "Account not found or already archived.");
         }
-        assertWorkspaceAccess(user, row.workspace);
 
         await client.query(
           `INSERT INTO crm_activity_logs
              (account_id, workspace, actor_uid, action_type, from_stage)
            VALUES ($1, $2, $3, 'account.archived', $4)`,
-          [accountId, row.workspace, user.uid, row.stage]
+          [accountId, account.workspace, user.uid, account.stage]
         );
-        return { accountId: Number(row.account_id), archived: true };
+        return { accountId: Number(archivedAccount.account_id), archived: true };
       });
 
       sendSuccess(res, archived);
@@ -838,23 +844,20 @@ accountsRouter.get("/:id/activity", async (req, res, next) => {
     const user = res.locals.user!;
     const accountId = accountIdParamSchema.parse(req.params.id);
 
-    const accRes = await getPool().query<{ workspace: Workspace; stage: number; assigned_rep_uid: string | null }>(
-      `SELECT workspace, stage, assigned_rep_uid FROM crm_accounts WHERE account_id = $1 AND archived_at IS NULL`,
-      [accountId]
-    );
-    const acc = accRes.rows[0];
-    if (!acc) {
-      throw new AppError(404, "NOT_FOUND", "Account not found.");
-    }
-    assertWorkspaceAccess(user, acc.workspace);
-    assertCanAccessAccount(acc, user);
-
-    const logs = await getPool().query(
-      `SELECT * FROM crm_activity_logs WHERE account_id = $1 ORDER BY created_at DESC LIMIT 100`,
-      [accountId]
-    );
-
-    sendSuccess(res, { activity: logs.rows });
+    const activity = await withTransaction(async client => {
+      const { rows: [acc] } = await client.query(
+        `SELECT workspace, stage, assigned_rep_uid, archived_at FROM crm_accounts
+         WHERE account_id = $1 AND archived_at IS NULL FOR SHARE`, [accountId]
+      );
+      if (!acc) throw new AppError(404, "NOT_FOUND", "Account not found.");
+      if (!canViewLead(user, acc)) throw new AppError(403, "FORBIDDEN", "Access denied.");
+      const logs = await client.query(
+        `SELECT * FROM crm_activity_logs WHERE account_id = $1 AND workspace = $2 ORDER BY created_at DESC LIMIT 100`,
+        [accountId, acc.workspace]
+      );
+      return logs.rows;
+    });
+    sendSuccess(res, { activity });
   } catch (err) {
     next(err);
   }
@@ -870,20 +873,47 @@ accountsRouter.post("/:id/transition", async (req, res, next) => {
     const body = transitionStageSchema.parse(req.body);
 
     const txResult = await withTransaction(async (client) => {
-      const lockedRes = await client.query<LockedAccountSnapshot>(
-        `SELECT account_id, workspace, stage, assigned_rep_uid, version,
+      // READ COMMITTED: observe eligibility before waiting, never authorize
+      // a write from this observation. Only the locked row can authorize it.
+      type Lead = LockedAccountSnapshot & { archived_at: Date | null };
+      const snapshot = `SELECT account_id, workspace, stage, assigned_rep_uid, version, archived_at,
                 phone_normalized, linkedin_url,
                 demo_scheduled_at, mou_sent_at, mou_signed_at, pilot_started_at, closed_won_at
          FROM crm_accounts
-         WHERE account_id = $1 AND archived_at IS NULL
-         FOR UPDATE`,
-        [accountId]
-      );
+         WHERE account_id = $1 AND archived_at IS NULL`;
+      const observed = user.role === "associate" && body.to_stage >= 2
+        ? (await client.query<Lead>(snapshot + " AND stage = 1 AND assigned_rep_uid IS NULL", [accountId])).rows[0]
+        : undefined;
+      const lockedRes = await client.query<Lead>(snapshot + " FOR UPDATE", [accountId]);
       const locked = lockedRes.rows[0];
       if (!locked) {
         throw new AppError(404, "NOT_FOUND", "Account not found.");
       }
-      assertWorkspaceAccess(user, locked.workspace);
+      // A competing claim may have changed ownership while this request waited.
+      if (!canAttemptTransition(user, locked)) {
+        if (observed && canClaimOpenPoolLead(user, observed) && observed.version === body.version &&
+            locked.workspace === observed.workspace && locked.version === observed.version + 1 &&
+            locked.stage >= 2 && locked.stage <= 10 && locked.assigned_rep_uid &&
+            locked.assigned_rep_uid !== user.uid) {
+          // The earlier request must itself have passed the blueprint gates.
+          try {
+            evaluateStageTransition(observed, user, { ...body, to_stage: body.to_stage as StageCode });
+          } catch (error) {
+            if (!(error instanceof AppError)) throw error;
+            throw new AppError(403, "FORBIDDEN", "Access denied.");
+          }
+          // NOW() is transaction-stable. A bulk assignment or edit is not a claim.
+          const proof = await client.query(
+            `SELECT 1 FROM crm_activity_logs WHERE account_id = $1 AND workspace = $2
+               AND actor_uid = $3 AND action_type = 'account.claimed'
+               AND from_stage = 1 AND to_stage = $4
+               AND created_at = (SELECT claimed_at FROM crm_accounts WHERE account_id = $1)
+             LIMIT 1`, [accountId, locked.workspace, locked.assigned_rep_uid, locked.stage]
+          );
+          if (proof.rows.length) throw new AppError(409, "STAGE_CLAIM_CONFLICT", "Claim conflict.");
+        }
+        throw new AppError(403, "FORBIDDEN", "Access denied.");
+      }
 
       const decision = evaluateStageTransition(locked, user, {
         ...body,
@@ -892,27 +922,27 @@ accountsRouter.post("/:id/transition", async (req, res, next) => {
 
       const updatedRes = await client.query(
         `UPDATE crm_accounts
-         SET stage = $1,
+         SET stage = $1::smallint,
              stage_key = $2,
              assigned_rep_uid = $3,
              claimed_at = CASE WHEN $4::boolean THEN NOW() ELSE claimed_at END,
              disqualified_reason = CASE
                WHEN $5::boolean THEN NULL
-               WHEN $1 = 0 THEN $6
+               WHEN $1::smallint = 0 THEN $6
                ELSE disqualified_reason
              END,
              reopen_after_date = CASE
                WHEN $5::boolean THEN NULL
-               WHEN $1 = 0 THEN $7::date
+               WHEN $1::smallint = 0 THEN $7::date
                ELSE reopen_after_date
              END,
              demo_scheduled_at = CASE WHEN $8::timestamptz IS NOT NULL THEN $8::timestamptz ELSE demo_scheduled_at END,
              demo_link = CASE WHEN $9::text IS NOT NULL THEN $9::text ELSE demo_link END,
              mou_doc_url = CASE WHEN $10::text IS NOT NULL THEN $10::text ELSE mou_doc_url END,
-             mou_sent_at = CASE WHEN $1 = 6 THEN COALESCE(mou_sent_at, NOW()) ELSE mou_sent_at END,
-             mou_signed_at = CASE WHEN $1 = 8 THEN COALESCE(mou_signed_at, NOW()) ELSE mou_signed_at END,
-             pilot_started_at = CASE WHEN $1 = 9 THEN COALESCE(pilot_started_at, NOW()) ELSE pilot_started_at END,
-             closed_won_at = CASE WHEN $1 = 10 THEN COALESCE(closed_won_at, NOW()) ELSE closed_won_at END,
+             mou_sent_at = CASE WHEN $1::smallint = 6 THEN COALESCE(mou_sent_at, NOW()) ELSE mou_sent_at END,
+             mou_signed_at = CASE WHEN $1::smallint = 8 THEN COALESCE(mou_signed_at, NOW()) ELSE mou_signed_at END,
+             pilot_started_at = CASE WHEN $1::smallint = 9 THEN COALESCE(pilot_started_at, NOW()) ELSE pilot_started_at END,
+             closed_won_at = CASE WHEN $1::smallint = 10 THEN COALESCE(closed_won_at, NOW()) ELSE closed_won_at END,
              last_activity_at = NOW(),
              version = version + 1
          WHERE account_id = $11
@@ -958,7 +988,7 @@ accountsRouter.post("/:id/transition", async (req, res, next) => {
     });
 
     // Publish SSE ONLY after COMMIT succeeded
-    broadcastSseEvent({
+    await broadcastSseEvent({
       type: "account.stage_changed",
       workspace: txResult.workspace,
       accountId,

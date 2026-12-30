@@ -25,3 +25,8 @@ test("clickToCall uses the adapter", async () => {
   assert.deepEqual(result, { method: "adapter" });
   assert.deepEqual(dialed, ["9123456789"]);
 });
+
+test("clickToCall handles two space-separated numbers", async () => {
+  assert.deepEqual(await clickToCall("9123456789 9876543210"), tel("tel:9123456789"));
+  assert.deepEqual(await clickToCall("+91 91234 56789 98765 43210"), tel("tel:+919123456789"));
+});

@@ -6,6 +6,7 @@ import { useSignedInSession } from "@/lib/session";
 import { MessagePage } from "@/pages/MessagePage";
 import { canSeeNavItem, DEFAULT_PAGE, NAV_ITEMS } from "./navigation";
 import { Sidebar } from "./Sidebar";
+import { RolePreview } from "./RolePreview";
 import { TopBar } from "./TopBar";
 import { CurrentWorkspaceContext } from "./useCurrentWorkspace";
 
@@ -93,7 +94,7 @@ export function AppShell() {
           {/* The key remounts the page on a workspace switch, so no state or data carries over. */}
           <main key={workspace} id="main" tabIndex={-1} className="flex-1 p-4 outline-none lg:p-7">
             {canSeePage ? (
-              <Outlet />
+              <RolePreview key={pathname} workspace={workspace}><Outlet /></RolePreview>
             ) : (
               <MessagePage title="This page is for admins" message="Ask an admin if you need something from it." />
             )}

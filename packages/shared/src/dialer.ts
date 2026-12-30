@@ -2,12 +2,24 @@ export interface DialerAdapter {
   dial(phone: string): Promise<void>;
 }
 
-/** Returns the first candidate with 10-15 digits, keeping only a leading +. */
-function firstPhone(input: string): string | null {
+const digitsOf = (value: string) => value.replace(/\D/g, "");
+
+/** Returns the first number with 10-15 digits, keeping only a leading +. */
+export function firstPhone(input: string): string | null {
   for (const part of input.split(/[,;\/|\n]/)) {
-    const digits = part.replace(/\D/g, "");
+    let candidate = part.trim();
+    // Too long for one number: take space-separated pieces until 10 digits.
+    if (digitsOf(candidate).length > 15) {
+      let joined = "";
+      for (const piece of candidate.split(/\s+/)) {
+        joined += piece;
+        if (digitsOf(joined).length >= 10) break;
+      }
+      candidate = joined;
+    }
+    const digits = digitsOf(candidate);
     if (digits.length >= 10 && digits.length <= 15) {
-      return part.trim().startsWith("+") ? `+${digits}` : digits;
+      return candidate.startsWith("+") ? `+${digits}` : digits;
     }
   }
   return null;
