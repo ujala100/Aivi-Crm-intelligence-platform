@@ -1,0 +1,97 @@
+@media (prefers-reduced-motion:no-preference) {
+  html:has(.revenue-site) { scroll-behavior:smooth }
+}
+.revenue-site section.deal-story {
+  flex-direction:row;
+  align-items:center;
+  gap:6%;
+  perspective:1400px;
+}
+.deal-story > * { flex:1; min-width:0 }
+.deal-story#agreement { flex-direction:row-reverse }
+.deal-story small { color:#424fb2; font-weight:700; letter-spacing:.04em }
+.revenue-site .deal-story h2 { margin:20px 0; font-size:clamp(42px,4.5vw,80px) }
+.deal-story p { color:#364664; line-height:1.7; max-width:46ch; margin-top:14px }
+.deal-story article {
+  padding:clamp(20px,3vw,48px);
+  border:1px solid white;
+  border-radius:28px;
+  background:#ffffffbf;
+  backdrop-filter:blur(24px);
+  box-shadow:0 18px 55px #2b428319;
+}
+.deal-steps { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:22px 0 }
+.deal-steps button {
+  text-align:left;
+  font-size:14px;
+  font-weight:600;
+  padding:12px;
+  border-radius:15px;
+  cursor:pointer;
+  background:#e8edff99;
+  transition:background .25s,color .25s;
+}
+.deal-steps span { display:block; margin-bottom:6px; font-size:12px }
+.deal-steps button:hover { background:#dce4ff }
+.deal-steps button[aria-pressed=true] { background:#414dc2; color:white }
+.deal-story [aria-live] { perspective:850px; min-height:220px; padding:12px 0 }
+.deal-story [aria-live] svg { color:#414dc2; margin-bottom:12px }
+.deal-story h3 { font-size:24px; font-weight:700; letter-spacing:-.04em }
+.deal-story article a { display:inline-flex; align-items:center; gap:10px; color:#3543ae; font-weight:700; font-size:14px; margin-top:12px }
+@media(max-width:950px) {
+  .revenue-site section.deal-story,.revenue-site #agreement { flex-direction:column; gap:32px; align-items:stretch; max-width:600px }
+  .deal-story > * { flex:auto }
+  .revenue-site .site-nav nav { gap:16px }
+}
+@media(max-width:550px) {
+  .deal-steps { grid-template-columns:1fr }
+  .deal-steps span { display:inline; margin-right:10px }
+  .deal-steps button { padding:10px 14px }
+  .deal-story [aria-live] { min-height:260px }
+}
+
+/* Rasterize the two faces together. Only the fin itself needs to rotate. */
+.ribbon-track .glass-ribbon,
+.ribbon-track .glass-ribbon i { transform-style:flat }
+.ribbon-track .glass-ribbon i::after { transform:none; inset:2px; opacity:.72 }
+.revenue-site :is(.benefit-grid article,.space-grid a,.deal-story article,#faq>div) {
+  background:linear-gradient(130deg,#ffffffed,#f5f8ffde);
+  backdrop-filter:none;
+}
+.revenue-site .site-nav { backdrop-filter:blur(10px) }
+@keyframes fin-spin {
+  from { transform:rotateX(0deg) }
+  to { transform:rotateX(360deg) }
+}
+@keyframes fin-wave {
+  from { translate:0 -13% }
+  to { translate:0 13% }
+}
+@keyframes fin-scroll {
+  from { transform:rotateX(0deg) }
+  to { transform:rotateX(357deg) }
+}
+@media (prefers-reduced-motion:no-preference) {
+  @supports (animation-composition:add) {
+    .ribbon-track .glass-ribbon i {
+      animation-name:fin-spin,fin-wave;
+      animation-duration:30.86s,11.31s;
+      animation-timing-function:linear,ease-in-out;
+      animation-direction:normal,alternate;
+      animation-iteration-count:infinite;
+      animation-composition:add,replace;
+    }
+    @supports (animation-timeline:scroll()) {
+      .ribbon-track .glass-ribbon i {
+        animation-name:fin-spin,fin-wave,fin-scroll;
+        animation-duration:30.86s,11.31s,auto;
+        animation-timing-function:linear,ease-in-out,linear;
+        animation-direction:normal,alternate,normal;
+        animation-iteration-count:infinite,infinite,1;
+        animation-composition:add,replace,add;
+        animation-timeline:auto,auto,scroll(root);
+        animation-fill-mode:none,none,both;
+      }
+    }
+  }
+}

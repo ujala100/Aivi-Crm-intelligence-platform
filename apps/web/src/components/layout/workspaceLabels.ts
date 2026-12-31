@@ -22,7 +22,7 @@ export const WORKSPACE_LABELS: Record<Workspace, WorkspaceLabels> = {
   },
   hmw: {
     productName: "HackMyWebsite",
-    addAccount: "Add Lead",
+    addAccount: "Add Account",
     accountNoun: "Company",
     uploadAgreement: "Upload Agreement",
     findContact: "Google Founder"

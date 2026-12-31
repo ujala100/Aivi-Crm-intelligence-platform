@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 410" width="1440" height="410" fill="none">
+  <defs>
+    <pattern id="dots" width="21" height="21" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#ffae59" opacity=".28"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop offset=".28" stop-color="black"/><stop offset=".56" stop-color="white"/><stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/>
+    </linearGradient>
+    <linearGradient id="area" x2="0" y2="1">
+      <stop stop-color="#ff4d00" stop-opacity=".16"/><stop offset="1" stop-color="#ff4d00" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#ff4d00" stop-opacity=".29"/><stop offset="1" stop-color="#ff4d00" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="edge"><rect width="1440" height="410" fill="url(#fade)"/></mask>
+    <g id="node">
+      <circle r="78" fill="url(#halo)"/>
+      <circle r="34" stroke="#ff9e34" stroke-opacity=".16"/>
+      <circle r="27" fill="#321d17" stroke="#ff9059" stroke-opacity=".62"/>
+    </g>
+    <path id="line" d="M400 210 C560 210 610 119 740 119 S865 57 928 57 S1038 105 1100 105 S1200 43 1280 43 H1440"/>
+  </defs>
+  <g mask="url(#edge)">
+    <rect width="1440" height="340" fill="url(#dots)"/>
+    <path d="M400 210 C560 210 610 119 740 119 S865 57 928 57 S1038 105 1100 105 S1200 43 1280 43 H1440 V350 H400Z" fill="url(#area)"/>
+    <use href="#line" stroke="#ff7640" stroke-width="2" opacity=".66"/>
+    <g stroke="#ffab4b" stroke-dasharray="3 6" opacity=".38">
+      <path d="M460 24 H620 Q660 24 673 62 T740 119 V300 M928 57 V250 M1100 105 V280 M1280 43 V300"/>
+      <path d="M740 119 C850 119 834 181 967 181 S1020 105 1100 105 H1440"/>
+    </g>
+    <g stroke="#ffae8a" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+      <g transform="translate(740 119)">
+        <use href="#node" stroke="none"/>
+        <circle cx="-3" cy="-5" r="5"/><path d="M-13 10 Q-13 2 -3 2 T7 10 M6 -10 Q14 -6 7 -1 M10 3 Q14 5 14 10"/>
+      </g>
+      <g transform="translate(928 57)">
+        <use href="#node" stroke="none"/>
+        <path d="M-11 -9 Q-11 -12 -5 -12 L-2 -5 -5 -2 Q-3 3 3 6 L6 2 12 5 Q13 12 8 12 Q-9 9 -11 -9Z M2 -11 Q10 -10 11 -2 M2 -6 Q6 -5 6 -2"/>
+      </g>
+      <g transform="translate(1100 105)">
+        <use href="#node" stroke="none"/>
+        <rect x="-11" y="-9" width="22" height="20" rx="3"/><path d="M-6 -12 V-6 M6 -12 V-6 M-11 -3 H11 M-4 4 L-1 7 5 1"/>
+      </g>
+      <g transform="translate(1280 43)">
+        <use href="#node" stroke="none"/>
+        <path d="M-7 -10 H7 V-5 Q7 4 0 5 Q-7 4 -7 -5Z M-7 -7 H-13 Q-13 0 -6 0 M7 -7 H13 Q13 0 6 0 M0 5 V11 M-6 11 H6"/>
+      </g>
+    </g>
+  </g>
+</svg>

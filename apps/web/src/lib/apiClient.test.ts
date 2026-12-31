@@ -37,6 +37,20 @@ afterEach(() => {
 });
 
 describe("apiClient", () => {
+  it("adds the CRM API path when VITE_API_BASE_URL contains only the server origin", async () => {
+    vi.stubGlobal("fetch", fetchMock);
+    reply(200, { ok: true, data: { user: { uid: "u1" } }, meta: { requestId: "r" } });
+    const client = createApiClient({
+      baseUrl: "http://127.0.0.1:8010",
+      getAccessToken: async () => "secret-token",
+      onUnauthorized
+    });
+
+    await client.get("/me");
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("http://127.0.0.1:8010/api/crm/me");
+  });
+
   it("unwraps data and pagination, and sends the token only as a header", async () => {
     const pagination = { page: 2, limit: 50, total: 60, totalPages: 2 };
     reply(200, { ok: true, data: { accounts: [] }, meta: { requestId: "r", pagination } });

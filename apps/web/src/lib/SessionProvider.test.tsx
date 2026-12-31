@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-async function renderProvider(env: { dev: boolean; flag: string | undefined }) {
+async function renderProvider(env: { dev: boolean; flag: string | undefined }, signedOutElement?: ReactNode) {
   vi.stubEnv("DEV", env.dev);
   vi.stubEnv("PROD", !env.dev);
   vi.stubEnv("VITE_USE_MOCK_AUTH", env.flag);
@@ -14,7 +15,7 @@ async function renderProvider(env: { dev: boolean; flag: string | undefined }) {
 
   const { SessionProvider } = await import("./SessionProvider");
   render(
-    <SessionProvider>
+    <SessionProvider signedOutElement={signedOutElement}>
       <p>Private page</p>
     </SessionProvider>
   );
@@ -30,6 +31,13 @@ describe("mock sign-in", () => {
   it("works in development when the flag is true", async () => {
     await renderProvider({ dev: true, flag: "true" });
    expect(await screen.findByText("Private page", {}, { timeout: 10000 })).toBeInTheDocument();
+  });
+
+  it("uses the public fallback instead of the mock sign-in when signed out", async () => {
+    sessionStorage.removeItem("aivi.mock-user");
+    await renderProvider({ dev: true, flag: "true" }, <h1>Public landing</h1>);
+    expect(await screen.findByRole("heading", { name: "Public landing" })).toBeInTheDocument();
+    expect(screen.queryByText("Choose a test user to continue.")).not.toBeInTheDocument();
   });
 
   it.each([

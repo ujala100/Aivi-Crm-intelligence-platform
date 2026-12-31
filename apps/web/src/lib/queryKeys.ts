@@ -20,6 +20,8 @@ export const queryKeys = {
     [...scope(uid, workspace), "accounts", "stage", stage, filters] as const,
   account: (uid: string, workspace: Workspace, accountId: string) =>
     [...scope(uid, workspace), "accounts", "detail", accountId] as const,
+  accountCalls: (uid: string, workspace: Workspace, accountId: string) =>
+    [...scope(uid, workspace), "accounts", "calls", accountId] as const,
   stageCounts: (uid: string, workspace: Workspace, filters: QueryParams = {}) =>
     [...scope(uid, workspace), "accounts", "stage-counts", filters] as const,
   analyticsSummary: (uid: string, workspace: Workspace) =>

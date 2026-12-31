@@ -23,7 +23,7 @@ function useIsNear(target: RefObject<HTMLElement | null>, scrollArea: RefObject<
 interface LiveStageColumnProps {
   stage: StageDefinition;
   workspace: Workspace;
-  params: AccountFilters & { sort: AccountSort };
+  params: AccountFilters & { sort: AccountSort; q?: string };
   /** From the server's counts, never from the loaded cards. Undefined while loading. */
   totals: StageTotals | undefined;
   boardRef: RefObject<HTMLDivElement | null>;

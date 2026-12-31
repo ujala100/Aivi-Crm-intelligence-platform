@@ -130,16 +130,27 @@ function buildUrl(baseUrl: string, path: string, query: QueryParams = {}): strin
   return `${baseUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}${search ? `?${search}` : ""}`;
 }
 
+function apiBaseUrl(baseUrl: string): string {
+  const base = baseUrl.replace(/\/+$/, "");
+  try {
+    const url = new URL(base);
+    return url.pathname === "" || url.pathname === "/" ? `${base}/api/crm` : base;
+  } catch {
+    return base === "" || base === "/" ? "/api/crm" : base;
+  }
+}
+
 export function createApiClient({ baseUrl, getAccessToken, onUnauthorized }: ApiClientConfig) {
   async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
     if (!baseUrl) throw new Error("VITE_API_BASE_URL is not set. Add it to apps/web/.env.");
 
     const token = await getAccessToken();
+    const resolvedBaseUrl = apiBaseUrl(baseUrl);
     const hasBody = options.body !== undefined;
     let response: Response;
     let body: unknown;
     try {
-      response = await fetch(buildUrl(baseUrl, path, options.query), {
+      response = await fetch(buildUrl(resolvedBaseUrl, path, options.query), {
         method,
         headers: {
           ...options.headers,
