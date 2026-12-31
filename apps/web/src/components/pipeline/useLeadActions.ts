@@ -36,7 +36,8 @@ function useLiveActions(workspace: Workspace): LeadActions {
 
   // Only what is on screen is fetched now. The rest is fetched when it is next opened.
   const refresh = (queryKey: QueryKey) => queryClient.invalidateQueries({ queryKey });
-  const refreshAll = () => refresh(queryKeys.accounts(uid, workspace));
+  // Overview and Team show totals from the same leads, so they are out of date too.
+  const refreshAll = () => refresh(queryKeys.workspace(uid, workspace));
 
   async function send<T>(request: Promise<ApiResult<T>>): Promise<T> {
     try {
@@ -50,6 +51,8 @@ function useLiveActions(workspace: Workspace): LeadActions {
   return {
     archive: async ({ account_id, stage }) => {
       await send(api.delete(`/accounts/${account_id}`));
+      // Mark everything as out of date, but fetch only what this lead was part of.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.workspace(uid, workspace), refetchType: "none" });
       await Promise.all([
         refresh(queryKeys.stageCounts(uid, workspace)),
         refresh(queryKeys.stageAccounts(uid, workspace, stage)),

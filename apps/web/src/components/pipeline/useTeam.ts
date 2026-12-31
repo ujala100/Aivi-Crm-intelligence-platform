@@ -17,7 +17,7 @@ export function useTeam(workspace: Workspace) {
   const api = useApiClient();
   const { user } = useSignedInSession();
   const { data, isError, error, refetch } = useQuery({
-    queryKey: queryKeys.team(user.uid, workspace),
+    queryKey: queryKeys.teamMembers(user.uid, workspace),
     queryFn: async ({ signal }): Promise<TeamMember[]> => {
       // Same check as `isSampleMode`, written out so production builds drop this import.
       if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_AUTH === "true") {
