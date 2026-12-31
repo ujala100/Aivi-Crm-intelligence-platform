@@ -3,7 +3,6 @@ import { QueryClientContext } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AppShell } from "@/components/layout/AppShell";
 import { DEFAULT_PAGE, NAV_ITEMS } from "@/components/layout/navigation";
-import { DialerSettings } from "@/components/dialer/DialerSettings";
 import { LeadsPage } from "@/components/pipeline/LeadsPage";
 import { PipelinePage } from "@/components/pipeline/PipelinePage";
 import { TodayPage } from "@/components/today/TodayPage";
@@ -13,6 +12,7 @@ import { DealsPage } from "@/components/deals/DealsPage";
 import { AttendancePage } from "@/components/attendance/AttendancePage";
 import { PlaybookPage } from "@/components/playbook/PlaybookPage";
 import { TeamPage } from "@/components/team/TeamPage";
+import { SettingsPage } from "@/components/settings/SettingsPage";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toast";
 import { getAllowedWorkspaces } from "@/lib/access";
@@ -72,7 +72,7 @@ export function AppRoutes() {
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="playbook" element={<PlaybookPage />} />
         <Route path="teams" element={<TeamPage />} />
-        <Route path="settings" element={<DialerSettings />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="pipeline" element={<PipelinePage />} />
         <Route
   path="dashboard"
@@ -82,7 +82,7 @@ export function AppRoutes() {
     </Suspense>
   }
 />
-        {NAV_ITEMS.filter((item) => item.id !== "today" && item.id !== "calls" && item.id !== "meetings" && item.id !== "deals" && item.id !== "attendance" && item.id !== "playbook" && item.id !== "teams").map((item) => (
+        {NAV_ITEMS.filter((item) => item.id !== "today" && item.id !== "calls" && item.id !== "meetings" && item.id !== "demos" && item.id !== "deals" && item.id !== "attendance" && item.id !== "playbook" && item.id !== "teams").map((item) => (
           <Route key={item.id} path={item.id} element={<PlaceholderPage item={item} />} />
         ))}
         <Route
