@@ -17,7 +17,10 @@ describe("navigation", () => {
 
   it.each(["admin", "super_admin"] as const)("shows every page to an %s", (role) => {
     renderApp({ role }, "/campus/dashboard");
-    for (const item of NAV_ITEMS) expect(screen.getByRole("link", { name: item.label })).toBeInTheDocument();
+    for (const item of NAV_ITEMS) {
+      const label = item.id === "leads" ? "Colleges" : item.label;
+      expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
+    }
   });
 
   it("explains an admin page opened by an associate through its address", () => {
@@ -62,7 +65,7 @@ describe("workspace access", () => {
     renderApp({ role: "super_admin", assignedProducts: [] }, "/campus/demos");
     await userEvent.click(screen.getByRole("link", { name: "HackMyWebsite" }));
     expect(screen.getByRole("heading", { level: 1, name: "Demos" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add Lead" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Account" })).toBeInTheDocument();
   });
 
   it("gives someone with no products a way to sign out", async () => {

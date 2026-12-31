@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AppShell } from "@/components/layout/AppShell";
 import { DEFAULT_PAGE, NAV_ITEMS } from "@/components/layout/navigation";
@@ -14,6 +16,13 @@ import { MessagePage } from "@/pages/MessagePage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { lazy, Suspense } from "react";
 import { LandingPage } from "@/pages/LandingPage";
+
+function WorkspaceContent() {
+  // AppRoutes is also embedded by the test harness, which already supplies a
+  // user-scoped query client. The real app creates it after session verification.
+  const queryClient = useContext(QueryClientContext);
+  return queryClient ? <AppShell /> : <UserQueryProvider><AppShell /></UserQueryProvider>;
+}
 
 const DashboardPage = lazy(() =>
   import("@/components/dashboard/DashboardPage").then((module) => ({
@@ -44,7 +53,7 @@ export function AppRoutes() {
       <Route path="/" element={<SessionProvider><HomeRedirect /></SessionProvider>} />
       <Route
         path="/:workspace"
-        element={<SessionProvider><AppShell /></SessionProvider>}
+        element={<SessionProvider><WorkspaceContent /></SessionProvider>}
       >
         <Route index element={<Navigate to={DEFAULT_PAGE} replace />} />
         {/* To add your page, put <Route path="your-id" element={<YourPage />} /> here. */}
@@ -73,11 +82,9 @@ export function AppRoutes() {
 
 export function App() {
   return (
-    <UserQueryProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
+    <BrowserRouter>
+      <AppRoutes />
       <Toaster />
-    </UserQueryProvider>
+    </BrowserRouter>
   );
 }

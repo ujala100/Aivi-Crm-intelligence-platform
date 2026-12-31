@@ -333,7 +333,7 @@ body:has(.workspace-scene[data-login=false]) {
   transition:background-color .18s,color .18s;
 }
 .side-link:hover { background:#ffffff72; color:#1b3e96 }
-.side-link[aria-current] { color:#234dc4; font-weight:700 }
+.side-link[aria-current] { color:var(--nav-active-foreground); background:var(--nav-active); font-weight:700 }
 .side-highlight {
   position:absolute;
   inset:0;

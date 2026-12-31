@@ -27,8 +27,8 @@
   --ring: #6f27e0;
   --sidebar: #fdfbfe;
   --sidebar-foreground: #453d57;
-  --nav-active: #ffedf9;
-  --nav-active-foreground: #a3127d;
+  --nav-active: #ffffff;
+  --nav-active-foreground: #3157c7;
   --table-header: #f4edfd;
   --highlight-from: #c51771;
   --highlight-to: #ac1b9f;
@@ -150,12 +150,6 @@
 
 .side-link {
   transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
-}
-
-.side-link[aria-current="page"] {
-  color: #fff;
-  background: linear-gradient(110deg, #285ce4, #7386f7);
-  box-shadow: 0 5px 16px rgb(39 79 198 / 28%);
 }
 
 .crm-header {

@@ -9,6 +9,9 @@ import { Sidebar } from "./Sidebar";
 import { RolePreview } from "./RolePreview";
 import { TopBar } from "./TopBar";
 import { CurrentWorkspaceContext } from "./useCurrentWorkspace";
+import { CommandSearchDialog } from "./CommandSearchDialog";
+import { AddCollegeDialog } from "./AddCollegeDialog";
+import { GlassRibbon } from "./GlassRibbon";
 
 /** Checks the workspace in the URL, then draws the sidebar and top bar around the page. */
 export function AppShell() {
@@ -17,6 +20,8 @@ export function AppShell() {
   const navigate = useNavigate();
   const { user, signOut } = useSignedInSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [addAccountOpen, setAddAccountOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   const pageId = pathname.split("/")[2] || DEFAULT_PAGE;
@@ -64,7 +69,8 @@ export function AppShell() {
       >
         Skip to content
       </a>
-      <div className="workspace-scene app-ambient-bg flex min-h-dvh">
+      <div className="workspace-scene app-ambient-bg flex min-h-dvh" data-login="false">
+        <div className="crm-ribbon" aria-hidden="true"><GlassRibbon ambient /></div>
         <aside className="crm-sidebar sticky top-0 hidden h-dvh shrink-0 lg:block">
           <Sidebar {...sidebarProps} />
         </aside>
@@ -90,6 +96,8 @@ export function AppShell() {
             primaryAction={page?.primaryAction ?? "add_account"}
             menuButtonRef={menuButtonRef}
             onOpenMenu={() => setMenuOpen(true)}
+            onAddAccount={() => setAddAccountOpen(true)}
+            onOpenCommand={() => setCommandOpen(true)}
           />
           {/* The key remounts the page on a workspace switch, so no state or data carries over. */}
           <main key={workspace} id="main" tabIndex={-1} className="flex-1 overflow-y-auto p-4 outline-none lg:p-7">
@@ -100,6 +108,8 @@ export function AppShell() {
             )}
           </main>
         </div>
+        <CommandSearchDialog open={commandOpen} onOpenChange={setCommandOpen} workspace={workspace} />
+        <AddCollegeDialog open={addAccountOpen} onOpenChange={setAddAccountOpen} workspace={workspace} />
       </div>
     </CurrentWorkspaceContext>
   );
