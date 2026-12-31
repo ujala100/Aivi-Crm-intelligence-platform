@@ -92,6 +92,8 @@ export function startFakeApi(accounts: Account[]) {
           (row.assigned_rep_uid ?? "unassigned") === query.assigned_rep_uid) &&
         (query.callback_due !== "overdue" ||
           (row.next_callback_at !== null && new Date(row.next_callback_at) < new Date())) &&
+        (query.callback_due !== "today" ||
+          (row.next_callback_at !== null && new Date(row.next_callback_at).toDateString() === new Date().toDateString())) &&
         (query.q === undefined || row.name.toLowerCase().includes(query.q.toLowerCase()))
     );
 
@@ -115,6 +117,22 @@ export function startFakeApi(accounts: Account[]) {
         { accounts: rows.slice((page - 1) * limit, page * limit) },
         { page, limit, total: rows.length, totalPages }
       );
+    }
+    if (method === "GET" && path === "/analytics/summary") {
+      const rows = matching(request, false);
+      const countsByStage: Record<string, number> = {};
+      const valueByStageInr: Record<string, number> = {};
+      for (const stage of STAGES) {
+        const inStage = rows.filter((row) => row.stage === stage.code);
+        countsByStage[String(stage.code)] = inStage.length;
+        valueByStageInr[String(stage.code)] = inStage.reduce((sum, row) => sum + Number(row.deal_value_inr), 0);
+      }
+      const activeLeadsCount = rows.filter((row) => STAGES[row.stage]?.includedInOpenPipeline).length;
+      const openPipelineInr = rows.filter((row) => STAGES[row.stage]?.includedInOpenPipeline).reduce((sum, row) => sum + Number(row.deal_value_inr), 0);
+      const committedRevenueInr = rows.filter((row) => row.stage === 8 || row.stage === 9).reduce((sum, row) => sum + Number(row.deal_value_inr), 0);
+      const wonRevenueInr = rows.filter((row) => row.stage === 10).reduce((sum, row) => sum + Number(row.deal_value_inr), 0);
+      return ok({ workspace: query.workspace, wins: countsByStage["10"] ?? 0, activeLeadsCount, openPipelineInr, committedRevenueInr, wonRevenueInr,
+        poolToWinRate: 0, qualifiedWinRate: 0, countsByStage, valueByStageInr });
     }
     const id = /^\/accounts\/(\d+)\/transition$/.exec(path)?.[1];
     const account = api.accounts.find((row) => row.account_id === id);

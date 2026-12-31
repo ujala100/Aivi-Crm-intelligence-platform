@@ -1,9 +1,11 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderApp } from "@/test/renderApp";
+import { makeAccount, startFakeApi } from "@/test/fakeApi";
 
 vi.setConfig({ testTimeout: 15000 });
+beforeEach(() => void vi.stubEnv("VITE_USE_MOCK_AUTH", "true"));
 
 describe("Revenue Dashboard", () => {
   it("renders dashboard and sample data notice", async () => {
@@ -62,5 +64,20 @@ describe("Revenue Dashboard", () => {
       await screen.findByText("Leads by State"),
     ).toBeInTheDocument();
   });
+
+  it("uses workspace-scoped live analytics and live callback queues", async () => {
+    const now = Date.now();
+    const api = startFakeApi([
+      makeAccount(1, { next_callback_at: new Date(now - 86_400_000).toISOString() }),
+      makeAccount(2, { next_callback_at: new Date(now + 60_000).toISOString() })
+    ]);
+    renderApp({}, "/campus/dashboard");
+
+    expect(await screen.findByText("Lead 1")).toBeInTheDocument();
+    expect(screen.getByText("Lead 2")).toBeInTheDocument();
+    expect(screen.getByText("INR 2.00 L")).toBeInTheDocument();
+    expect(api.sent("/analytics/summary").at(-1)?.query.workspace).toBe("campus");
+    expect(api.sent("/accounts").some(({ query }) => query.callback_due === "overdue")).toBe(true);
+  });
 });
- 
+
