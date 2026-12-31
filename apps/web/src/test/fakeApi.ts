@@ -134,6 +134,9 @@ export function startFakeApi(accounts: Account[]) {
       return ok({ workspace: query.workspace, wins: countsByStage["10"] ?? 0, activeLeadsCount, openPipelineInr, committedRevenueInr, wonRevenueInr,
         poolToWinRate: 0, qualifiedWinRate: 0, countsByStage, valueByStageInr });
     }
+    if (method === "POST" && /^\/accounts\/\d+\/calls$/.test(path) && body) {
+      return ok({ call: { ...body, account_id: path.split("/")[2] } });
+    }
     const id = /^\/accounts\/(\d+)\/transition$/.exec(path)?.[1];
     const account = api.accounts.find((row) => row.account_id === id);
     if (method === "POST" && account && body) {
