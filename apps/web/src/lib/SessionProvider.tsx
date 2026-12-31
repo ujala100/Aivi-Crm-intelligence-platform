@@ -51,7 +51,7 @@ type Gate =
   | { status: "blocked"; message: string; logout: () => Promise<void>; retry?: () => void }
   | SignedInSession;
 
-function FirebaseSession({ config, children }: { config: AuthConfig; children: ReactNode }) {
+function FirebaseSession({ config, children, signedOutElement }: { config: AuthConfig; children: ReactNode; signedOutElement?: ReactNode }) {
   const [gate, setGate] = useState<Gate>({ status: "loading" });
 
   useEffect(() => {
@@ -163,7 +163,7 @@ function FirebaseSession({ config, children }: { config: AuthConfig; children: R
     case "unavailable":
       return <Unavailable />;
     case "signed_out":
-      return <LoginPage auth={gate.auth} providers={config.providers} expired={gate.expired} />;
+      return signedOutElement ?? <LoginPage auth={gate.auth} providers={config.providers} expired={gate.expired} />;
     case "blocked":
       return (
         <Notice>
@@ -179,12 +179,12 @@ function FirebaseSession({ config, children }: { config: AuthConfig; children: R
   }
 }
 
-export function SessionProvider({ children }: { children: ReactNode }) {
+export function SessionProvider({ children, signedOutElement }: { children: ReactNode; signedOutElement?: ReactNode }) {
   const [config] = useState(() => readAuthConfig(import.meta.env));
   const existing = useContext(SessionContext);
   if (existing?.status === "signed_in") return children;
   if (MockAuthGate) {
-    return <Suspense fallback={null}><MockAuthGate>{children}</MockAuthGate></Suspense>;
+    return <Suspense fallback={null}><MockAuthGate signedOutElement={signedOutElement}>{children}</MockAuthGate></Suspense>;
   }
-  return config ? <FirebaseSession config={config}>{children}</FirebaseSession> : <Unavailable />;
+  return config ? <FirebaseSession config={config} signedOutElement={signedOutElement}>{children}</FirebaseSession> : <Unavailable />;
 }

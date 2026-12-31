@@ -27,7 +27,7 @@ function storeUid(uid: string | null): void {
   }
 }
 
-export default function MockAuthGate({ children }: { children: ReactNode }) {
+export default function MockAuthGate({ children, signedOutElement }: { children: ReactNode; signedOutElement?: ReactNode }) {
   const [uid, setUid] = useState(readStoredUid);
   const user = MOCK_USERS.find((candidate) => candidate.uid === uid) ?? null;
 
@@ -52,7 +52,7 @@ export default function MockAuthGate({ children }: { children: ReactNode }) {
 
   return (
     <SessionContext value={session}>
-      {user ? children : <MockSignIn users={MOCK_USERS} onSelect={changeUser} />}
+      {user ? children : signedOutElement ?? <MockSignIn users={MOCK_USERS} onSelect={changeUser} />}
     </SessionContext>
   );
 }

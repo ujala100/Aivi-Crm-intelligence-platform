@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderApp } from "@/test/renderApp";
 import { NAV_ITEMS } from "./navigation";
 
@@ -50,6 +50,24 @@ describe("menu drawer", () => {
 });
 
 describe("workspace access", () => {
+  it("redirects signed-in root visitors into their first assigned workspace", () => {
+    renderApp({ assignedProducts: ["hmw"] }, "/");
+    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Account" })).toBeInTheDocument();
+  });
+
+  it("keeps the explicit public landing route available", () => {
+    vi.stubGlobal("IntersectionObserver", class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    renderApp({}, "/landing");
+    expect(document.querySelector("#home h1")).toHaveTextContent(/Give every deal.*next step/);
+    expect(screen.getByRole("link", { name: /Sign in/ })).toHaveAttribute("href", "/login");
+    vi.unstubAllGlobals();
+  });
+
   it("offers no switcher to someone with one product", () => {
     renderApp({ assignedProducts: ["hmw"] }, "/");
     expect(screen.getByText("HackMyWebsite")).toBeInTheDocument();

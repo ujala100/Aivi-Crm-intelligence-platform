@@ -50,7 +50,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/landing" element={<LandingPage />} />
       <Route path="/login" element={<SessionProvider><HomeRedirect /></SessionProvider>} />
-      <Route path="/" element={<SessionProvider><HomeRedirect /></SessionProvider>} />
+      <Route path="/" element={<SessionProvider signedOutElement={<LandingPage />}><HomeRedirect /></SessionProvider>} />
       <Route
         path="/:workspace"
         element={<SessionProvider><WorkspaceContent /></SessionProvider>}

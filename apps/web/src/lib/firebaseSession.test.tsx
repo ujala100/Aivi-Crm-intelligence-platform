@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "firebase/auth";
 import { SessionProvider } from "./SessionProvider";
@@ -63,9 +64,9 @@ function PrivatePage() {
   );
 }
 
-function mount(providers = "password") {
+function mount(providers = "password", signedOutElement?: ReactNode) {
   vi.stubEnv("VITE_FIREBASE_AUTH_PROVIDERS", providers);
-  return render(<SessionProvider><UserQueryProvider><PrivatePage /></UserQueryProvider></SessionProvider>);
+  return render(<SessionProvider signedOutElement={signedOutElement}><UserQueryProvider><PrivatePage /></UserQueryProvider></SessionProvider>);
 }
 
 function change(user: User | null) {
@@ -143,6 +144,13 @@ describe("configuration and sign-in", () => {
     expect(http).not.toHaveBeenCalled();
     await emit(identity());
     expect(screen.getByText("rep associate campus")).toBeInTheDocument();
+  });
+
+  it("renders the public root fallback for a signed-out Firebase session", async () => {
+    mount("password", <main><h1>Public landing</h1></main>);
+    await emit(null);
+    expect(screen.getByRole("heading", { name: "Public landing" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Work email")).not.toBeInTheDocument();
   });
 
   it("keeps the email and clears the password after failure so the user can retry", async () => {
