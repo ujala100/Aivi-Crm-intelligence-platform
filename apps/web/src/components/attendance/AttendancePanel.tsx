@@ -25,9 +25,10 @@ interface SignOutResponse {
 interface AttendancePanelProps {
   getAccessToken: GetAccessToken;
   apiBaseUrl?: string;
+  refreshKey?: number;
 }
 
-export function AttendancePanel({ getAccessToken, apiBaseUrl = "" }: AttendancePanelProps) {
+export function AttendancePanel({ getAccessToken, apiBaseUrl = "", refreshKey = 0 }: AttendancePanelProps) {
   const [record, setRecord] = useState<AttendanceRecord | null>(null);
   const [summary, setSummary] = useState<SignOutResponse["shift_summary"] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,7 +47,7 @@ export function AttendancePanel({ getAccessToken, apiBaseUrl = "" }: AttendanceP
     }
   }, [apiBaseUrl, getAccessToken]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh, refreshKey]);
 
   useEffect(() => {
     if (!record || record.sign_out_at) return;
