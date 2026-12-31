@@ -136,6 +136,7 @@ export function useAccountPage(workspace: Workspace, params: AccountListParams, 
 export interface StageChangeDetails {
   disqualified_reason?: string;
   demo_scheduled_at?: string;
+  demo_link?: string;
 }
 
 export interface StageChange {
