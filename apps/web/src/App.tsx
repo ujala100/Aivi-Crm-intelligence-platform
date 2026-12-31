@@ -7,6 +7,7 @@ import { DialerSettings } from "@/components/dialer/DialerSettings";
 import { LeadsPage } from "@/components/pipeline/LeadsPage";
 import { PipelinePage } from "@/components/pipeline/PipelinePage";
 import { TodayPage } from "@/components/today/TodayPage";
+import { CallsPage } from "@/components/calls/CallsPage";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toast";
 import { getAllowedWorkspaces } from "@/lib/access";
@@ -60,6 +61,7 @@ export function AppRoutes() {
         {/* To add your page, put <Route path="your-id" element={<YourPage />} /> here. */}
         <Route path="leads" element={<LeadsPage />} />
         <Route path="today" element={<TodayPage />} />
+        <Route path="calls" element={<CallsPage />} />
         <Route path="settings" element={<DialerSettings />} />
         <Route path="pipeline" element={<PipelinePage />} />
         <Route
@@ -70,7 +72,7 @@ export function AppRoutes() {
     </Suspense>
   }
 />
-        {NAV_ITEMS.filter((item) => item.id !== "today").map((item) => (
+        {NAV_ITEMS.filter((item) => item.id !== "today" && item.id !== "calls").map((item) => (
           <Route key={item.id} path={item.id} element={<PlaceholderPage item={item} />} />
         ))}
         <Route

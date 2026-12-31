@@ -137,6 +137,9 @@ export function startFakeApi(accounts: Account[]) {
     if (method === "POST" && /^\/accounts\/\d+\/calls$/.test(path) && body) {
       return ok({ call: { ...body, account_id: path.split("/")[2] } });
     }
+    if (method === "GET" && /^\/accounts\/\d+\/calls$/.test(path)) {
+      return ok({ calls: [] });
+    }
     const detailId = /^\/accounts\/(\d+)$/.exec(path)?.[1];
     if (method === "GET" && detailId) {
       const account = api.accounts.find((row) => row.account_id === detailId);

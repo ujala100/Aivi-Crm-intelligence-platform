@@ -8,6 +8,7 @@ it("starts every key with the user and the workspace", () => {
     queryKeys.accountList("u1", "hmw", { page: 1 }),
     queryKeys.stageAccounts("u1", "hmw", 1),
     queryKeys.account("u1", "hmw", "7"),
+    queryKeys.accountCalls("u1", "hmw", "7"),
     queryKeys.stageCounts("u1", "hmw"),
     queryKeys.analyticsSummary("u1", "hmw")
   ];
