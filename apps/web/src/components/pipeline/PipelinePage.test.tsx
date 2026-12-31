@@ -12,9 +12,14 @@ const HMW_LEAD = "Pixel Mango Studio";
 const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
 const column = (name: string) => within(screen.getByRole("region", { name }));
 
-it("shows one column per shared stage and labels the data as a sample", async () => {
+it("shows the seven stage board and all stages in the All deals view with sample labeling", async () => {
   renderApp({ role: "admin" }, "/campus/pipeline");
   await screen.findByText(CAMPUS_LEAD);
+  for (const stage of STAGES.filter(({ code }) => code >= 1 && code <= 7)) {
+    expect(screen.getByRole("region", { name: stage.labels.campus })).toBeInTheDocument();
+  }
+  expect(screen.queryByRole("region", { name: STAGES.find(({ code }) => code === 0)!.labels.campus })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: "All deals" }));
   for (const stage of STAGES) expect(screen.getByRole("region", { name: stage.labels.campus })).toBeInTheDocument();
   expect(screen.getByText(/sample data/i)).toBeInTheDocument();
 });

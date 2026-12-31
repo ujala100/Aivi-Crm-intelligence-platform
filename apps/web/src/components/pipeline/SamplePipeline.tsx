@@ -80,7 +80,7 @@ export function SamplePipeline() {
 
   if (isError) return <LoadError title="The pipeline didn’t load" onRetry={() => void retry()} />;
 
-  const boardStages = selectedView === "closed" ? BOARD_STAGES.filter((stage) => stage.code === 0 || stage.code >= 8) : BOARD_STAGES;
+  const boardStages = selectedView === "closed" ? BOARD_STAGES.filter((stage) => stage.code === 0 || stage.code >= 8) : selectedView === "all" ? BOARD_STAGES : BOARD_STAGES.filter((stage) => stage.code >= 1 && stage.code <= 7);
   const stageTotals = data?.accounts.reduce((rows, account) => { const row = rows.find((item) => item.stage === account.stage); if (row) { row.count++; row.totalValueInr += Number(account.deal_value_inr); } else rows.push({ stage: account.stage, count: 1, totalValueInr: Number(account.deal_value_inr) }); return rows; }, [] as { stage: StageCode; count: number; totalValueInr: number }[]);
   const activeTotal = view?.visible.filter((account) => STAGES[account.stage]?.includedInOpenPipeline).length;
   return (

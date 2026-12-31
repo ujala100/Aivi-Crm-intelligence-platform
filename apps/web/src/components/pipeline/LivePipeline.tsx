@@ -94,7 +94,7 @@ export function LivePipeline() {
   // The API's counts ignore stages, so "Closing stages" chooses which columns to show.
   const stages = (view === "closed"
     ? BOARD_STAGES.filter((stage) => stage.code === 0 || stage.code >= 8)
-    : BOARD_STAGES)
+    : view === "all" ? BOARD_STAGES : BOARD_STAGES.filter((stage) => stage.code >= 1 && stage.code <= 7))
     .filter((stage) => !quick.has("closing") || isClosingStage(stage.code));
   const shownCounts = board.data?.filter(({ stage }) => stages.some(({ code }) => code === stage));
 
