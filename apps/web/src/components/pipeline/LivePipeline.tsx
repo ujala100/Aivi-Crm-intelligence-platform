@@ -15,6 +15,7 @@ import { PipelineFilters, type PipelineFilterValues } from "./PipelineFilters";
 import { stageColumnId } from "./StageColumn";
 import { StageChangeDialog } from "./StageChangeDialog";
 import { LoadError, NoLeads, NoMatches, RefreshError } from "./StatusCards";
+import { PipelineChrome, type PipelineView } from "./PipelineChrome";
 import { SummaryCards } from "./SummaryCards";
 import type { Account } from "./types";
 import {
@@ -59,6 +60,8 @@ export function LivePipeline() {
   const workspace = useCurrentWorkspace();
   const { user } = useSignedInSession();
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [search, setSearch] = useState("");
+  const [view, setView] = useState<PipelineView>("board");
   const [asking, setAsking] = useState<{ account: Account; stage: 0 | 5; error?: string } | null>(null);
   const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set());
   const { mutateAsync: changeStage } = useChangeStage();
@@ -87,8 +90,12 @@ export function LivePipeline() {
       due: sumStages(overdue.data).count,
       stalled: sumStages(stalled.data).count
     };
+  const activeTotal = all.data?.filter(({ stage }) => STAGES[stage]?.includedInOpenPipeline).reduce((sum, row) => sum + row.count, 0);
   // The API's counts ignore stages, so "Closing stages" chooses which columns to show.
-  const stages = BOARD_STAGES.filter((stage) => !quick.has("closing") || isClosingStage(stage.code));
+  const stages = (view === "closed"
+    ? BOARD_STAGES.filter((stage) => stage.code === 0 || stage.code >= 8)
+    : BOARD_STAGES)
+    .filter((stage) => !quick.has("closing") || isClosingStage(stage.code));
   const shownCounts = board.data?.filter(({ stage }) => stages.some(({ code }) => code === stage));
 
   // TODO(Vinith): use the team's names once GET /users is ready.
@@ -161,17 +168,11 @@ export function LivePipeline() {
   const isFiltered = mineOnly || quick.size > 0;
 
   return (
+    <PipelineChrome workspace={workspace} total={activeTotal} openValue={summary?.openValue} stageTotals={all.data} search={search} onSearch={setSearch} view={view} onView={setView}>
     <div className="space-y-4">
       {failed.length > 0 && <RefreshError message={getErrorMessage(failed[0]?.error)} onRetry={retry} />}
       <SummaryCards summary={summary} dueLabel="Overdue" />
-      <PipelineFilters
-        values={filters}
-        onChange={(changes) => setFilters((current) => changeFilters(current, changes))}
-        states={undefined}
-        counts={summary}
-        sorts={LIVE_SORTS}
-        dueLabel="Overdue"
-      />
+      <PipelineFilters values={filters} onChange={(changes) => setFilters((current) => changeFilters(current, changes))} states={undefined} counts={summary} sorts={LIVE_SORTS} dueLabel="Overdue" />
       {nothingToShow && isFiltered && <NoMatches onClear={() => setFilters(NO_FILTERS)} />}
       {nothingToShow && !isFiltered && <NoLeads />}
       {!nothingToShow && (
@@ -183,7 +184,7 @@ export function LivePipeline() {
                 key={stage.code}
                 stage={stage}
                 workspace={workspace}
-                params={{ ...boardFilters, sort: API_SORTS[sort] ?? "next_callback_asc" }}
+                params={{ ...boardFilters, sort: API_SORTS[sort] ?? "next_callback_asc", ...(search.trim() && { q: search.trim() }) }}
                 totals={board.data && { count: count?.count ?? 0, value: count?.totalValueInr ?? 0 }}
                 boardRef={boardRef}
                 renderCard={(account) => (
@@ -214,5 +215,6 @@ export function LivePipeline() {
         />
       )}
     </div>
+    </PipelineChrome>
   );
 }

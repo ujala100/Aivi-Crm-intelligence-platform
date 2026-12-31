@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { STAGES, type StageCode } from "@aivi/shared";
 import { useCurrentWorkspace } from "@/components/layout/useCurrentWorkspace";
-import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/toast";
 import { isAdminRole } from "@/lib/access";
 import { useSignedInSession } from "@/lib/session";
@@ -22,6 +21,7 @@ import { PipelineBoard } from "./PipelineBoard";
 import { PipelineFilters, type PipelineFilterValues } from "./PipelineFilters";
 import { ColumnSkeleton, EmptyColumn, StageColumn, stageColumnId } from "./StageColumn";
 import { LoadError, NoMatches } from "./StatusCards";
+import { PipelineChrome, type PipelineView } from "./PipelineChrome";
 import { SummaryCards } from "./SummaryCards";
 import type { Account } from "./types";
 import { useSampleAccounts } from "./useSampleAccounts";
@@ -40,6 +40,8 @@ export function SamplePipeline() {
   const { user } = useSignedInSession();
   const { data, isError, retry, moveToStage } = useSampleAccounts(workspace);
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [search, setSearch] = useState("");
+  const [selectedView, setSelectedView] = useState<PipelineView>("board");
 
   const view = useMemo(() => {
     if (!data) return undefined;
@@ -50,7 +52,9 @@ export function SamplePipeline() {
       state: filters.state,
       partner: filters.partner
     });
-    const visible = sortAccounts(applyQuickFilters(base, filters.quick, now), filters.sort);
+    const query = search.trim().toLowerCase();
+    const matches = base.filter((account) => !query || [account.name, account.city, account.state_region, account.assigned_rep_uid].some((value) => value?.toLowerCase().includes(query)));
+    const visible = sortAccounts(applyQuickFilters(matches, filters.quick, now), filters.sort);
     return {
       now,
       visible,
@@ -61,7 +65,7 @@ export function SamplePipeline() {
         openValue: getOpenPipelineValue(base)
       }
     };
-  }, [data, filters, user.uid]);
+  }, [data, filters, user.uid, search]);
 
   const states = useMemo(() => getStates(data?.accounts ?? []), [data]);
 
@@ -76,21 +80,24 @@ export function SamplePipeline() {
 
   if (isError) return <LoadError title="The pipeline didn’t load" onRetry={() => void retry()} />;
 
+  const boardStages = selectedView === "closed" ? BOARD_STAGES.filter((stage) => stage.code === 0 || stage.code >= 8) : BOARD_STAGES;
+  const stageTotals = data?.accounts.reduce((rows, account) => { const row = rows.find((item) => item.stage === account.stage); if (row) { row.count++; row.totalValueInr += Number(account.deal_value_inr); } else rows.push({ stage: account.stage, count: 1, totalValueInr: Number(account.deal_value_inr) }); return rows; }, [] as { stage: StageCode; count: number; totalValueInr: number }[]);
+  const activeTotal = view?.visible.filter((account) => STAGES[account.stage]?.includedInOpenPipeline).length;
   return (
+    <PipelineChrome workspace={workspace} total={activeTotal} openValue={view?.summary.openValue} stageTotals={stageTotals} search={search} onSearch={setSearch} view={selectedView} onView={setSelectedView} sample>
     <div className="space-y-4">
-      <Badge variant="amber">Sample data: changes aren’t saved</Badge>
-      <SummaryCards summary={view?.summary} />
       <PipelineFilters
         values={filters}
         onChange={(changes) => setFilters((current) => ({ ...current, ...changes }))}
         states={states}
         counts={view?.summary}
       />
+      <SummaryCards summary={view?.summary} />
       {view?.visible.length === 0 ? (
         <NoMatches onClear={() => setFilters(NO_FILTERS)} />
       ) : (
         <PipelineBoard busy={!view}>
-          {BOARD_STAGES.map((stage) => {
+          {boardStages.map((stage) => {
             const accounts = view?.visible.filter((account) => account.stage === stage.code);
             return (
               <StageColumn
@@ -108,6 +115,7 @@ export function SamplePipeline() {
                     repName={formatRep(repNames, account.assigned_rep_uid)}
                     canArchive={isAdminRole(user.role)}
                     now={view!.now}
+                    sampleData
                     onStageChange={handleStageChange}
                   />
                 ))}
@@ -117,5 +125,6 @@ export function SamplePipeline() {
         </PipelineBoard>
       )}
     </div>
+    </PipelineChrome>
   );
 }

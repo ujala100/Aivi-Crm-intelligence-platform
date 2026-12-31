@@ -83,7 +83,7 @@ export function sumStages(stages: StageCount[]) {
 export function useStageAccounts(
   workspace: Workspace,
   stage: StageCode,
-  params: AccountFilters & { sort: AccountSort },
+  params: AccountFilters & { sort: AccountSort; q?: string },
   enabled: boolean
 ) {
   const api = useApiClient();
