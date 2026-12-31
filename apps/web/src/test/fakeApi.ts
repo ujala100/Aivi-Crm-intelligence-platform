@@ -137,6 +137,12 @@ export function startFakeApi(accounts: Account[]) {
     if (method === "POST" && /^\/accounts\/\d+\/calls$/.test(path) && body) {
       return ok({ call: { ...body, account_id: path.split("/")[2] } });
     }
+    const detailId = /^\/accounts\/(\d+)$/.exec(path)?.[1];
+    if (method === "GET" && detailId) {
+      const account = api.accounts.find((row) => row.account_id === detailId);
+      if (!account) throw new Error(`No fake account exists for ${detailId}.`);
+      return ok({ account, recentCalls: [], recentActivity: [] });
+    }
     const id = /^\/accounts\/(\d+)\/transition$/.exec(path)?.[1];
     const account = api.accounts.find((row) => row.account_id === id);
     if (method === "POST" && account && body) {

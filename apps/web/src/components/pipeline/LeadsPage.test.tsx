@@ -1,7 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { renderApp } from "@/test/renderApp";
+import { makeAccount, startFakeApi } from "@/test/fakeApi";
 
 beforeEach(() => void vi.stubEnv("VITE_USE_MOCK_AUTH", "true"));
 
@@ -93,4 +94,24 @@ it("shortens the state but keeps the full name and place on hover", async () => 
   const row = within(screen.getByRole("row", { name: new RegExp(CLAY_FORT) }));
   expect(row.getByRole("rowheader")).toHaveAttribute("title", CLAY_FORT);
   expect(row.getByText("Gwalior, MP")).toHaveAttribute("title", "Gwalior, Madhya Pradesh");
+});
+
+it("opens workspace-aware lead details and switches to card layout", async () => {
+  await openLeads("admin");
+  await user.click(screen.getByRole("button", { name: `Open details for ${CLAY_FORT}` }));
+  expect(await screen.findByRole("dialog", { name: `${CLAY_FORT} details` })).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "Contacts" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Close drawer" }));
+  await user.click(screen.getByRole("tab", { name: "Cards" }));
+  expect(screen.getByRole("region", { name: "Lead cards" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: CLAY_FORT })).toBeInTheDocument();
+});
+
+it("loads the drawer from the scoped account detail API", async () => {
+  const api = startFakeApi([makeAccount(1)]);
+  renderApp({ role: "admin" }, "/campus/leads");
+  await user.click(await screen.findByRole("button", { name: "Open details for Lead 1" }));
+  expect(await screen.findByRole("dialog", { name: "Lead 1 details" })).toBeInTheDocument();
+  await waitFor(() => expect(api.sent("/accounts/1")).toHaveLength(1));
+  expect(api.sent("/accounts/1")[0]?.query.workspace).toBe("campus");
 });
