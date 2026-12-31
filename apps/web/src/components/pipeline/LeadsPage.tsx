@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LayoutGridIcon, ListIcon } from "lucide-react";
+import { ArchiveIcon, LayoutGridIcon, ListIcon } from "lucide-react";
 import { STAGES } from "@aivi/shared";
 import { useLocation, useSearchParams } from "react-router";
 import { useCurrentWorkspace } from "@/components/layout/useCurrentWorkspace";
@@ -7,18 +7,23 @@ import { WORKSPACE_LABELS } from "@/components/layout/workspaceLabels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { isAdminRole } from "@/lib/access";
 import { useSignedInSession } from "@/lib/session";
+import { ArchiveDialog } from "./ArchiveDialog";
+import { AssignDialog } from "./AssignDialog";
+import { archiveButtonId, ASSIGN_BUTTON_ID, focusSoon, SELECT_PAGE_ID } from "./focus";
 import { NO_LEAD_FILTERS, type LeadFilterValues } from "./leadFilters";
 import { LeadsFilters } from "./LeadsFilters";
-import { LeadsTable, SELECT_PAGE_ID } from "./LeadsTable";
+import { LeadsTable } from "./LeadsTable";
 import { LeadDrawer } from "./LeadDrawer";
 import { formatInr, formatPlanName, formatRep } from "./format";
 import { STAGE_STYLES } from "./stageStyles";
 import { Pagination } from "./Pagination";
 import { LoadError, NoLeads, NoMatches, RefreshError } from "./StatusCards";
-import { useLeadsPage } from "./useLeadsPage";
+import { ReclaimButton } from "./ReclaimButton";
 import type { Account } from "./types";
+import { useLeadsPage } from "./useLeadsPage";
 
 const PAGE_SIZE = 10;
 const NONE: ReadonlySet<string> = new Set();
@@ -35,14 +40,16 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
   const { user } = useSignedInSession();
   const [filters, setFilters] = useState<LeadFilterValues>({ ...NO_LEAD_FILTERS, search: initialSearch });
   const [page, setPage] = useState(1);
+  const [assigning, setAssigning] = useState(false);
+  const [archiving, setArchiving] = useState<Account | null>(null);
   const [selectedIds, setSelectedIds] = useState(NONE);
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
   const [layout, setLayout] = useState<"table" | "cards">("table");
-  const canUseBulkActions = isAdminRole(user.role);
+  const isAdmin = isAdminRole(user.role);
   const accountNoun = WORKSPACE_LABELS[workspace].accountNoun.toLowerCase();
   const accountPlural = accountNoun.endsWith("y") ? `${accountNoun.slice(0, -1)}ies` : `${accountNoun}s`;
 
-  const { isSample, accounts, total, repNames, reps, states, now, error, retry } = useLeadsPage(
+  const { isSample, accounts, total, repNames, states, reps, now, error, retry } = useLeadsPage(
     workspace,
     filters,
     page,
@@ -75,8 +82,8 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
 
   const clearSelection = () => {
     setSelectedIds(NONE);
-    // This button disappears, so keep keyboard users at the table.
-    document.getElementById(SELECT_PAGE_ID)?.focus();
+    // The bulk actions disappear, so keep keyboard users at the table.
+    focusSoon(SELECT_PAGE_ID, "main");
   };
 
   return (
@@ -101,8 +108,9 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
         states={states}
         reps={reps}
         resultCount={total}
+        action={isAdmin && <ReclaimButton workspace={workspace} />}
       />
-      {canUseBulkActions && selectedIds.size > 0 && (
+      {isAdmin && selectedIds.size > 0 && (
         <div
           role="group"
           aria-label="Bulk actions"
@@ -111,12 +119,13 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
           <p role="status" className="mr-1 text-xs font-semibold tabular-nums">
             {selectedIds.size} selected
           </p>
-          {/* TODO(Vinith): connect to POST /accounts/bulk-assign, POST /accounts/reclaim and the CSV export. */}
-          {["Assign to rep", "Reclaim", "Export"].map((label, index) => (
-            <Button key={label} size="sm" variant={index === 0 ? "default" : "outline"} disabled title="Coming soon">
-              {label}
-            </Button>
-          ))}
+          <Button id={ASSIGN_BUTTON_ID} size="sm" onClick={() => setAssigning(true)}>
+            Assign to rep
+          </Button>
+          {/* TODO(Vinith): connect to the CSV export. */}
+          <Button size="sm" variant="outline" disabled title="Coming soon">
+            Export
+          </Button>
           <Button variant="link" size="sm" className="ml-auto px-0" onClick={clearSelection}>
             Clear selection
           </Button>
@@ -135,10 +144,23 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
           <section aria-label="Lead cards" aria-busy={!accounts} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {!accounts && Array.from({ length: 6 }, (_, index) => <Card key={index} className="h-48 animate-pulse bg-muted" />)}
             {accounts?.map((account) => <Card key={account.account_id} className="space-y-3 p-4">
-              <div className="flex items-start justify-between gap-3"><button type="button" onClick={() => setSelectedAccount(account)} className="truncate text-left font-semibold hover:text-primary hover:underline">{account.name}</button><Badge variant={STAGE_STYLES[account.stage].badge}>{STAGES[account.stage]?.labels[workspace]}</Badge></div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  {isAdmin && <Checkbox aria-label={`Select ${account.name}`} checked={selectedIds.has(account.account_id)} onCheckedChange={(checked) => changeSelection([account.account_id], checked === true)} />}
+                  <button type="button" onClick={() => setSelectedAccount(account)} className="truncate text-left font-semibold hover:text-primary hover:underline">{account.name}</button>
+                </div>
+                <Badge variant={STAGE_STYLES[account.stage].badge}>{STAGES[account.stage]?.labels[workspace]}</Badge>
+              </div>
               <p className="text-sm text-muted-foreground">{[account.city, account.state_region].filter(Boolean).join(", ") || "Location not listed"}</p>
               <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-sm"><span className="font-semibold tabular-nums">{formatInr(Number(account.deal_value_inr))}</span><span className="truncate text-xs text-muted-foreground">{formatRep(repNames, account.assigned_rep_uid)}</span></div>
-              <p className="truncate text-xs text-muted-foreground">{formatPlanName(workspace, account.pricing_slab)} · {account.primary_contact_name ?? "No contact"}</p>
+              <div className="flex min-h-6 items-center justify-between gap-2">
+                <p className="truncate text-xs text-muted-foreground">{formatPlanName(workspace, account.pricing_slab)} · {account.primary_contact_name ?? "No contact"}</p>
+                {isAdmin && (
+                  <Button id={archiveButtonId(account.account_id)} variant="ghost" size="icon" className="size-6 shrink-0" title="Archive" aria-label={`Archive ${account.name}`} onClick={() => setArchiving(account)}>
+                    <ArchiveIcon className="size-3.5" />
+                  </Button>
+                )}
+              </div>
             </Card>)}
           </section>
           {total !== undefined && <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />}
@@ -150,13 +172,37 @@ function LeadsView({ initialSearch }: { initialSearch: string }) {
             accounts={accounts}
             repNames={repNames}
             now={now}
-            selection={canUseBulkActions ? { ids: selectedIds, onChange: changeSelection } : undefined}
+            selection={isAdmin ? { ids: selectedIds, onChange: changeSelection } : undefined}
+            onArchive={isAdmin ? setArchiving : undefined}
             onOpen={setSelectedAccount}
           />
           {total !== undefined && (
             <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
           )}
         </Card>
+      )}
+      {assigning && (
+        <AssignDialog
+          workspace={workspace}
+          accountIds={[...selectedIds]}
+          onDone={() => {
+            setAssigning(false);
+            clearSelection();
+          }}
+          onCancel={() => {
+            setAssigning(false);
+            focusSoon(ASSIGN_BUTTON_ID);
+          }}
+        />
+      )}
+      {archiving && (
+        <ArchiveDialog
+          account={archiving}
+          onClose={(removed) => {
+            setArchiving(null);
+            if (removed) changeSelection([archiving.account_id], false);
+          }}
+        />
       )}
       <LeadDrawer account={selectedAccount} workspace={workspace} onClose={() => setSelectedAccount(null)} />
     </div>

@@ -1,18 +1,22 @@
 import { STAGES, type Workspace } from "@aivi/shared";
+import { ArchiveIcon } from "lucide-react";
 import { WORKSPACE_LABELS } from "@/components/layout/workspaceLabels";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { isOverdue } from "./filters";
+import { archiveButtonId, SELECT_PAGE_ID } from "./focus";
 import { formatAgo, formatDate, formatInr, formatPhone, formatPlanName, formatRep, formatStateCode } from "./format";
 import { STAGE_STYLES } from "./stageStyles";
 import { DialButton } from "./DialButton";
 import type { Account } from "./types";
 
-export const SELECT_PAGE_ID = "select-page";
 const SKELETON_ROWS = 6;
+/** Stays in view while the other columns scroll sideways. */
+const PINNED = "sticky right-0 pl-0!";
 
 interface LeadsTableProps {
   workspace: Workspace;
@@ -24,10 +28,12 @@ interface LeadsTableProps {
   selection:
     | { ids: ReadonlySet<string>; onChange: (accountIds: string[], selected: boolean) => void }
     | undefined;
+  /** Undefined hides the archive buttons, for people who may not archive. */
+  onArchive?: (account: Account) => void;
   onOpen?: (account: Account) => void;
 }
 
-export function LeadsTable({ workspace, accounts, repNames, now, selection, onOpen }: LeadsTableProps) {
+export function LeadsTable({ workspace, accounts, repNames, now, selection, onArchive, onOpen }: LeadsTableProps) {
   const pageIds = accounts?.map((account) => account.account_id) ?? [];
   const selectedOnPage = pageIds.filter((id) => selection?.ids.has(id)).length;
   const allSelected = pageIds.length > 0 && selectedOnPage === pageIds.length;
@@ -45,7 +51,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onOp
   ];
 
   return (
-    <Table aria-busy={!accounts} className="text-xs [&_td]:h-[41px] [&_td]:px-2 [&_td]:py-0 [&_th]:px-2">
+    <Table aria-busy={!accounts} className="text-xs [&_td]:h-[41px] [&_td]:px-1.5 [&_td]:py-0 [&_th]:px-1.5">
       <TableCaption className="sr-only">Leads</TableCaption>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
@@ -68,13 +74,18 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onOp
               {heading}
             </TableHead>
           ))}
+          {onArchive && (
+            <TableHead className={cn("bg-table-header", PINNED)}>
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
         {!accounts &&
           Array.from({ length: SKELETON_ROWS }, (_, row) => (
             <TableRow key={row}>
-              <TableCell colSpan={headings.length + (selection ? 1 : 0)}>
+              <TableCell colSpan={headings.length + (selection ? 1 : 0) + (onArchive ? 1 : 0)}>
                 <Skeleton className="h-5" />
               </TableCell>
             </TableRow>
@@ -87,7 +98,12 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onOp
           const shortLocation =
             [account.city, formatStateCode(account.state_region)].filter(Boolean).join(", ") || location;
           return (
-            <TableRow key={id} data-state={selected ? "selected" : undefined}>
+            <TableRow
+              key={id}
+              data-state={selected ? "selected" : undefined}
+              // A solid colour, so the pinned column can match it.
+              className="data-[state=selected]:bg-secondary"
+            >
               {selection && (
                 <TableCell>
                   <Checkbox
@@ -97,7 +113,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onOp
                   />
                 </TableCell>
               )}
-              <TableHead scope="row" title={name} className="max-w-44 truncate font-semibold 2xl:max-w-80">
+              <TableHead scope="row" title={name} className="max-w-40 truncate font-semibold 2xl:max-w-80">
                 {onOpen ? <button type="button" className="max-w-full truncate text-left hover:text-primary hover:underline" onClick={() => onOpen(account)} aria-label={`Open details for ${name}`}>{name}</button> : name}
               </TableHead>
               <TableCell title={location} className="text-muted-foreground">
@@ -106,7 +122,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onOp
               <TableCell title={account.primary_contact_name ?? undefined} className="max-w-36 truncate">
                 {account.primary_contact_name ?? "No contact"}
               </TableCell>
-              <TableCell className="text-muted-foreground tabular-nums"><span className="flex items-center gap-1">{formatPhone(account.primary_phone)}<DialButton name={name} phone={account.primary_phone} /></span></TableCell>
+              <TableCell className="text-muted-foreground tabular-nums"><span className="flex items-center">{formatPhone(account.primary_phone)}<DialButton name={name} phone={account.primary_phone} /></span></TableCell>
               <TableCell>
                 <Badge variant={STAGE_STYLES[account.stage].badge}>{STAGES[account.stage]?.labels[workspace]}</Badge>
               </TableCell>
@@ -122,6 +138,21 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onOp
               <TableCell className="text-right text-muted-foreground tabular-nums">
                 <time dateTime={account.last_activity_at}>{formatAgo(account.last_activity_at, now)}</time>
               </TableCell>
+              {onArchive && (
+                <TableCell className={cn(selected ? "bg-secondary" : "bg-card", PINNED)}>
+                  <Button
+                    id={archiveButtonId(id)}
+                    variant="ghost"
+                    size="icon"
+                    className="size-6"
+                    title="Archive"
+                    aria-label={`Archive ${name}`}
+                    onClick={() => onArchive(account)}
+                  >
+                    <ArchiveIcon className="size-3.5" />
+                  </Button>
+                </TableCell>
+              )}
             </TableRow>
           );
         })}

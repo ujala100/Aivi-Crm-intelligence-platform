@@ -2,16 +2,18 @@
 // follow the 90000 00xxx pattern of the API's dev seed, and .invalid addresses can't exist.
 // Used only in sample mode (VITE_USE_MOCK_AUTH=true in development).
 import { getStageKey, PRICING_SLABS, type StageCode, type Workspace } from "@aivi/shared";
-import type { Account, Rep } from "@/components/pipeline/types";
+import type { Account, TeamMember } from "@/components/pipeline/types";
 import { isAdminRole, type SessionUser } from "@/lib/access";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-export const SAMPLE_REPS: readonly Rep[] = [
-  { uid: "mock_rep_1", fullName: "Rohan Kapoor" },
-  { uid: "mock_rep_2", fullName: "Neha Kulkarni" },
-  { uid: "mock_rep_3", fullName: "Ananya Sharma" }
+export const SAMPLE_TEAM: readonly TeamMember[] = [
+  { uid: "mock_admin", fullName: "Alok Verma", role: "admin", assignedProducts: ["campus", "hmw"] },
+  { uid: "mock_rep_3", fullName: "Ananya Sharma", role: "associate", assignedProducts: ["campus", "hmw"] },
+  { uid: "mock_super_admin", fullName: "Meera Iyer", role: "super_admin", assignedProducts: ["campus", "hmw"] },
+  { uid: "mock_rep_2", fullName: "Neha Kulkarni", role: "associate", assignedProducts: ["campus"] },
+  { uid: "mock_rep_1", fullName: "Rohan Kapoor", role: "associate", assignedProducts: ["campus", "hmw"] }
 ];
 
 type RepNumber = 1 | 2 | 3 | null;

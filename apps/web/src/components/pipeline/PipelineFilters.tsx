@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CHANNEL_PARTNERS } from "@aivi/shared";
 import { ArrowDownWideNarrowIcon } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,6 +24,8 @@ interface PipelineFiltersProps {
   counts: { due: number; stalled: number } | undefined;
   sorts?: readonly Sort[];
   dueLabel?: string;
+  /** A button for the end of the first row. */
+  action?: ReactNode;
 }
 
 export function PipelineFilters({
@@ -31,7 +34,8 @@ export function PipelineFilters({
   states,
   counts,
   sorts = Object.keys(SORTS) as Sort[],
-  dueLabel = QUICK_FILTERS.due
+  dueLabel = QUICK_FILTERS.due,
+  action
 }: PipelineFiltersProps) {
   const chipCounts: Partial<Record<QuickFilter, number>> = counts ?? {};
 
@@ -82,6 +86,7 @@ export function PipelineFilters({
           ))}
         </SelectContent>
       </Select>
+      {action}
       <div role="group" aria-label="Quick filters" className="flex w-full flex-wrap gap-2 md:justify-end">
         {(Object.entries(QUICK_FILTERS) as [QuickFilter, string][]).map(([filter, label]) => {
           const active = values.quick.has(filter);

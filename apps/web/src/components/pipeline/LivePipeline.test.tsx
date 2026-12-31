@@ -221,13 +221,13 @@ it("offers only what the API can do, and filters on the server", async () => {
   const api = startFakeApi([
     makeAccount(1, { assigned_rep_uid: "u1", next_callback_at: "2026-01-01T06:00:00.000Z" }),
     makeAccount(2),
-    makeAccount(3, { stage: 7, assigned_rep_uid: "someone-else" })
+    makeAccount(3, { stage: 7, assigned_rep_uid: "r2" })
   ]);
   await openBoard();
   await screen.findByText("Lead 3");
   expect(column("1. Start").getByText("You")).toBeInTheDocument();
   expect(column("1. Start").getByText("Unassigned")).toBeInTheDocument();
-  expect(column("7. Follow-up MOU Sent").getByText("Another rep")).toBeInTheDocument();
+  expect(await column("7. Follow-up MOU Sent").findByText("Neha Kulkarni")).toBeInTheDocument();
   expect(screen.queryByRole("combobox", { name: "State" })).not.toBeInTheDocument();
   expect(screen.queryByRole("combobox", { name: "Partner" })).not.toBeInTheDocument();
   expect(screen.queryByText(/due today/i)).not.toBeInTheDocument();

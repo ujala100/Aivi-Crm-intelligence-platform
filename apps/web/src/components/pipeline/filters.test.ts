@@ -1,6 +1,6 @@
 import { CHANNEL_PARTNERS, PRICING_SLABS, STAGES, WORKSPACES } from "@aivi/shared";
 import { beforeAll, describe, expect, it } from "vitest";
-import { fetchSampleAccounts, SAMPLE_REPS } from "@/mocks/sampleAccounts";
+import { fetchSampleAccounts } from "@/mocks/sampleAccounts";
 import {
   applyBaseFilters,
   applyQuickFilters,
@@ -73,7 +73,7 @@ describe("sample data", () => {
   });
 
   it("gives an associate only their own leads and the unclaimed pool, like the API", async () => {
-    const uid = SAMPLE_REPS[0]!.uid;
+    const uid = "mock_rep_1";
     const accounts = await fetchSampleAccounts({ uid, role: "associate" }, "campus", 0);
     expect(accounts.some((account) => account.assigned_rep_uid === uid)).toBe(true);
     for (const { assigned_rep_uid, stage } of accounts) {

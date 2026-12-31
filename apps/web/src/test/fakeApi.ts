@@ -1,11 +1,14 @@
-import { STAGES, type StageCode, type Workspace } from "@aivi/shared";
+import { reclaimStalledSchema, STAGES, type StageCode, type Workspace } from "@aivi/shared";
 import { vi } from "vitest";
-import type { Account } from "@/components/pipeline/types";
+import type { Account, TeamMember } from "@/components/pipeline/types";
 
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const BASE_URL = "http://api.invalid/api/crm";
 
 export function makeAccount(id: number, changes: Partial<Account> = {}): Account {
   const stage = changes.stage ?? 1;
+  const anHourAgo = new Date(Date.now() - HOUR).toISOString();
   return {
     account_id: String(id),
     workspace: "campus",
@@ -14,7 +17,7 @@ export function makeAccount(id: number, changes: Partial<Account> = {}): Account
     stage_key: STAGES[stage]!.key,
     assigned_rep_uid: null,
     claimed_at: null,
-    last_activity_at: "2026-12-28T06:00:00.000Z",
+    last_activity_at: anHourAgo,
     next_callback_at: null,
     primary_contact_name: "Asha Rao",
     primary_contact_role: null,
@@ -43,10 +46,15 @@ export function makeAccount(id: number, changes: Partial<Account> = {}): Account
     closed_won_at: null,
     version: 1,
     created_at: "2026-12-01T06:00:00.000Z",
-    updated_at: "2026-12-28T06:00:00.000Z",
+    updated_at: anHourAgo,
     ...changes
   };
 }
+
+const isStale = (row: Account, days: number) => Date.now() - new Date(row.last_activity_at).getTime() > days * DAY;
+
+/** For `last_activity_at` and `next_callback_at`. */
+export const daysFromNow = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 
 export interface FakeRequest {
   method: string;
@@ -65,8 +73,25 @@ export interface FakeFailure {
 const ok = (data: unknown, pagination?: object) =>
   Response.json({ ok: true, data, meta: { requestId: "test", ...(pagination && { pagination }) } });
 
+const fail = ({ status, code, message }: FakeFailure) =>
+  Response.json({ ok: false, error: { code, message, requestId: "test" } }, { status });
+
+const ALREADY_ARCHIVED = { status: 404, code: "NOT_FOUND", message: "Account not found or already archived." };
+const SOME_ARCHIVED = {
+  status: 404,
+  code: "NOT_FOUND",
+  message: "One or more accounts were not found or are archived."
+};
+
+export const TEAM: TeamMember[] = [
+  { uid: "a1", fullName: "Alok Verma", role: "admin", assignedProducts: ["campus"] },
+  { uid: "r1", fullName: "Rohan Kapoor", role: "associate", assignedProducts: ["campus", "hmw"] },
+  { uid: "r2", fullName: "Neha Kulkarni", role: "associate", assignedProducts: ["campus"] },
+  { uid: "u1", fullName: "Test Person", role: "admin", assignedProducts: ["campus", "hmw"] }
+];
+
 /**
- * Answers the accounts requests in the API's own format, from `accounts`. It is a stand-in
+ * Answers the accounts and users requests in the API's own format, from `accounts` and `TEAM`. It is a stand-in
  * for tests, not proof of what the real server does.
  */
 export function startFakeApi(accounts: Account[]) {
@@ -99,6 +124,7 @@ export function startFakeApi(accounts: Account[]) {
           (row.assigned_rep_uid ?? "unassigned") === query.assigned_rep_uid) &&
         (query.callback_due !== "overdue" ||
           (row.next_callback_at !== null && new Date(row.next_callback_at) < new Date())) &&
+        (query.rotting !== "true" || (row.stage >= 1 && row.stage <= 9 && isStale(row, 7))) &&
         (query.callback_due !== "today" ||
           (row.next_callback_at !== null && new Date(row.next_callback_at).toDateString() === new Date().toDateString())) &&
         (query.q === undefined || row.name.toLowerCase().includes(query.q.toLowerCase()))
@@ -124,6 +150,38 @@ export function startFakeApi(accounts: Account[]) {
         { accounts: rows.slice((page - 1) * limit, page * limit) },
         { page, limit, total: rows.length, totalPages }
       );
+    }
+    if (method === "GET" && path === "/users") {
+      return ok({ users: TEAM.filter((member) => member.assignedProducts.includes(query.workspace as Workspace)) });
+    }
+    if (method === "POST" && path === "/accounts/bulk-assign") {
+      const { account_ids, assigned_rep_uid } = body as { account_ids: number[]; assigned_rep_uid: string };
+      const isChosen = (row: Account) => account_ids.includes(Number(row.account_id));
+      if (api.accounts.filter(isChosen).length !== account_ids.length) return fail(SOME_ARCHIVED);
+      api.accounts = api.accounts.map((row) => (isChosen(row) ? { ...row, assigned_rep_uid } : row));
+      return ok({ assignedCount: account_ids.length, assignedRepUid: assigned_rep_uid });
+    }
+    if (method === "POST" && path === "/accounts/reclaim") {
+      const rules = reclaimStalledSchema.parse(body);
+      const chosen = api.accounts.filter(
+        (row) =>
+          row.workspace === rules.workspace &&
+          rules.stages.includes(row.stage) &&
+          row.assigned_rep_uid !== null &&
+          isStale(row, rules.stale_days) &&
+          (!rules.skip_future_callbacks || !row.next_callback_at || new Date(row.next_callback_at) <= new Date())
+      );
+      const last_activity_at = new Date().toISOString();
+      api.accounts = api.accounts.map((row) =>
+        chosen.includes(row) ? { ...row, stage: 1, assigned_rep_uid: null, last_activity_at } : row
+      );
+      return ok({ reclaimedCount: chosen.length, accountIds: chosen.map((row) => Number(row.account_id)) });
+    }
+    const archivedId = /^\/accounts\/(\d+)$/.exec(path)?.[1];
+    if (method === "DELETE" && archivedId) {
+      if (!api.accounts.some((row) => row.account_id === archivedId)) return fail(ALREADY_ARCHIVED);
+      api.accounts = api.accounts.filter((row) => row.account_id !== archivedId);
+      return ok({ accountId: Number(archivedId), archived: true });
     }
     if (method === "GET" && path === "/analytics/summary") {
       const rows = matching(request, false);
@@ -178,9 +236,7 @@ export function startFakeApi(accounts: Account[]) {
     requests.push(request);
     await api.holdWhen(request);
     const failure = api.failWhen(request);
-    if (!failure) return answer(request);
-    const { status, code, message } = failure;
-    return Response.json({ ok: false, error: { code, message, requestId: "test" } }, { status });
+    return failure ? fail(failure) : answer(request);
   });
   return api;
 }

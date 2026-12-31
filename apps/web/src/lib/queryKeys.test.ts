@@ -4,6 +4,7 @@ import { queryKeys } from "./queryKeys";
 it("starts every key with the user and the workspace", () => {
   const keys = [
     queryKeys.workspace("u1", "hmw"),
+    queryKeys.teamMembers("u1", "hmw"),
     queryKeys.accounts("u1", "hmw"),
     queryKeys.accountList("u1", "hmw", { page: 1 }),
     queryKeys.stageAccounts("u1", "hmw", 1),

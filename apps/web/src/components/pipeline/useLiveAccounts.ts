@@ -55,7 +55,7 @@ async function fetchAccounts(
 }
 
 /** Lead count and value for every stage. The API ignores any stage filter here. */
-export function useStageCounts(workspace: Workspace, filters: AccountFilters) {
+export function useStageCounts(workspace: Workspace, filters: AccountFilters, enabled = true) {
   const api = useApiClient();
   const { user } = useSignedInSession();
   return useQuery({
@@ -66,7 +66,8 @@ export function useStageCounts(workspace: Workspace, filters: AccountFilters) {
         signal
       });
       return data.stages;
-    }
+    },
+    enabled
   });
 }
 

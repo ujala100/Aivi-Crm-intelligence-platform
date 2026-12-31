@@ -1,4 +1,4 @@
-import type { StageCode, StageKey, Workspace } from "@aivi/shared";
+import type { StageCode, StageKey, UserRole, Workspace } from "@aivi/shared";
 
 /**
  * One row of `GET /accounts`, as JSON. PostgreSQL BIGINT and NUMERIC columns arrive
@@ -47,4 +47,10 @@ export interface Account {
 export interface Rep {
   uid: string;
   fullName: string;
+}
+
+/** One person from `GET /users`. */
+export interface TeamMember extends Rep {
+  role: UserRole;
+  assignedProducts: Workspace[];
 }

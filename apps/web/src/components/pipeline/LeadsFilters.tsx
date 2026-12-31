@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CHANNEL_PARTNERS, type StageCode, type Workspace } from "@aivi/shared";
 import { SearchIcon } from "lucide-react";
 import { WORKSPACE_LABELS } from "@/components/layout/workspaceLabels";
@@ -26,9 +27,11 @@ interface LeadsFiltersProps {
   reps: readonly Rep[];
   /** Undefined while loading. */
   resultCount: number | undefined;
+  /** A button for the end of the row. */
+  action?: ReactNode;
 }
 
-export function LeadsFilters({ workspace, values, onChange, states, reps, resultCount }: LeadsFiltersProps) {
+export function LeadsFilters({ workspace, values, onChange, states, reps, resultCount, action }: LeadsFiltersProps) {
   const noun = WORKSPACE_LABELS[workspace].accountNoun.toLowerCase();
   const searchLabel = states ? `Search ${noun} or contact` : `Search ${noun}, email or phone`;
   const isSearchTooShort = !states && values.search.trim() !== "" && toSearchTerm(values.search) === "";
@@ -88,6 +91,7 @@ export function LeadsFilters({ workspace, values, onChange, states, reps, result
           options={Object.entries(CALLBACK_FILTERS).map(([value, label]) => ({ value, label }))}
           onChange={(callback) => onChange({ callback: callback as CallbackFilter | null })}
         />
+        {action && <div className="ml-auto">{action}</div>}
       </div>
       {resultCount === undefined ? (
         <Skeleton className="h-4 w-20" />
