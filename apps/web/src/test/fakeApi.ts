@@ -79,7 +79,14 @@ export function startFakeApi(accounts: Account[]) {
     /** Return a promise to hold that request's answer back. */
     holdWhen: (_request: FakeRequest): Promise<void> | undefined => undefined,
     /** Requests so far for one path, newest last. */
-    sent: (path: string) => requests.filter((request) => request.path === path),
+    sent: (path: string) => {
+      const [requestPath, queryString] = path.split("?", 2);
+      const query = new URLSearchParams(queryString);
+      return requests.filter((request) =>
+        request.path === requestPath &&
+        [...query.entries()].every(([key, value]) => request.query[key] === value)
+      );
+    },
     forget: () => void requests.splice(0)
   };
 

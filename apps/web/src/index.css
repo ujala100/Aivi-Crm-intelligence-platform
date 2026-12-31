@@ -109,6 +109,86 @@
     radial-gradient(48rem 32rem at 10% 90%, #efeaff 0%, transparent 65%);
 }
 
+/* Revenue-OS utility surfaces, adapted to the workspace theme tokens. */
+.brand-gradient {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--highlight-to) 100%);
+  color: var(--primary-foreground);
+}
+
+.glass {
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  box-shadow: 0 16px 40px rgb(15 23 42 / 8%), inset 0 1px rgb(255 255 255 / 85%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+
+.glass-action {
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.crm-control {
+  min-width: 0;
+  max-width: 100%;
+  height: 2.25rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--input);
+  border-radius: 0.875rem;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+}
+
+.crm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.crm-note {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.pipeline-scroll {
+  overflow-x: auto;
+  padding: 2px 1px 14px;
+  scroll-snap-type: x proximity;
+}
+
+.pipeline-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 1240px;
+  align-items: start;
+}
+
+.pipeline-grid .stage-total {
+  height: 100%;
+  padding: 14px;
+  text-align: left;
+  border-radius: 16px;
+  scroll-snap-align: start;
+}
+
+.pipeline-lane {
+  min-height: 180px;
+  outline-offset: -2px;
+}
+
+.pipeline-lane:focus-visible {
+  outline: 2px solid var(--ring);
+}
+
+@media (max-width: 980px) {
+  .pipeline-grid {
+    min-width: 1560px;
+  }
+}
+
 .workspace-scene {
   position: relative;
   isolation: isolate;

@@ -8,6 +8,7 @@ import { PipelinePage } from "@/components/pipeline/PipelinePage";
 import { TodayPage } from "@/components/today/TodayPage";
 import { CallsPage } from "@/components/calls/CallsPage";
 import { MeetingsPage } from "@/components/meetings/MeetingsPage";
+import { DemosPage } from "@/components/demos/DemosPage";
 import { DealsPage } from "@/components/deals/DealsPage";
 import { AttendancePage } from "@/components/attendance/AttendancePage";
 import { PlaybookPage } from "@/components/playbook/PlaybookPage";
@@ -68,6 +69,7 @@ export function AppRoutes() {
         <Route path="today" element={<TodayPage />} />
         <Route path="calls" element={<CallsPage />} />
         <Route path="meetings" element={<MeetingsPage />} />
+        <Route path="demos" element={<DemosPage />} />
         <Route path="deals" element={<DealsPage />} />
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="playbook" element={<PlaybookPage />} />

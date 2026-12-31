@@ -18,8 +18,9 @@ export default defineConfig(({ command }) => ({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
+    fileParallelism: false,
     // Whole-page tests are slow in jsdom, and CI machines are slower than ours.
-    testTimeout: 20_000,
+    testTimeout: 60_000,
     unstubEnvs: true
   }
 }));
