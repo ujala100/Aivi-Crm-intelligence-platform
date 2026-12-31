@@ -76,6 +76,7 @@ it("loads a column only when it comes near the screen", async () => {
   const api = startFakeApi([makeAccount(1), makeAccount(2, { stage: 9 })]);
   renderApp({ role: "admin" }, "/campus/pipeline");
   await screen.findByText("INR 2.00 L");
+  await user.click(screen.getByRole("tab", { name: "All deals" }));
   expect(api.sent("/accounts")).toHaveLength(0);
 
   act(() => observers.get(screen.getByRole("region", { name: "9. Free Pilot Session" }))!(true));
@@ -92,6 +93,7 @@ it("moves a card only after the server agrees, then refetches the counts and two
     makeAccount(4, { stage: 9 })
   ]);
   await openBoard();
+  await user.click(screen.getByRole("tab", { name: "All deals" }));
   await screen.findByText("Lead 4");
   api.forget();
   const { promise, release } = hold();
@@ -145,6 +147,7 @@ it("shows the server's message for a 409 and refetches everything", async () => 
   const error = vi.spyOn(toast, "error");
   const api = startFakeApi([makeAccount(1), makeAccount(2, { stage: 9 })]);
   await openBoard();
+  await user.click(screen.getByRole("tab", { name: "All deals" }));
   await screen.findByText("Lead 2");
   api.forget();
   const message = "This lead was updated by someone else. Refresh and try again.";
@@ -162,6 +165,7 @@ it("shows the server's message for a 409 and refetches everything", async () => 
 it("asks for a reason before Stage 0, and can be cancelled", async () => {
   const api = startFakeApi([makeAccount(1)]);
   await openBoard();
+  await user.click(screen.getByRole("tab", { name: "All deals" }));
 
   await chooseStage("Lead 1", "0. Not Interested");
   expect(screen.getByRole("dialog", { name: "Move to 0. Not Interested" })).toBeInTheDocument();
@@ -183,6 +187,7 @@ it("asks for a reason before Stage 0, and can be cancelled", async () => {
 it("asks for the demo time before Stage 5, sends it as Indian time, and keeps it after a refusal", async () => {
   const api = startFakeApi([makeAccount(1)]);
   await openBoard();
+  await user.click(screen.getByRole("tab", { name: "All deals" }));
   const message = "Advancing from Stage 1 requires a verified phone number.";
   api.failWhen = (request) => (isMove(request) ? { status: 422, code: "STAGE_GATE_FAILED", message } : undefined);
 
@@ -206,6 +211,7 @@ it("asks for the demo time before Stage 5, sends it as Indian time, and keeps it
 it("doesn't ask for a demo time the lead already has", async () => {
   startFakeApi([makeAccount(1, { demo_scheduled_at: "2027-01-05T10:00:00.000Z" })]);
   await openBoard();
+  await user.click(screen.getByRole("tab", { name: "All deals" }));
   await chooseStage("Lead 1", "5. Scheduled Demo");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(await column("5. Scheduled Demo").findByText("Lead 1")).toBeInTheDocument();

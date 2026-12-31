@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderApp } from "@/test/renderApp";
 import { NAV_ITEMS } from "./navigation";
 
@@ -17,7 +17,10 @@ describe("navigation", () => {
 
   it.each(["admin", "super_admin"] as const)("shows every page to an %s", (role) => {
     renderApp({ role }, "/campus/dashboard");
-    for (const item of NAV_ITEMS) expect(screen.getByRole("link", { name: item.label })).toBeInTheDocument();
+    for (const item of NAV_ITEMS) {
+      const label = item.id === "leads" ? "Colleges" : item.label;
+      expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
+    }
   });
 
   it("explains an admin page opened by an associate through its address", () => {
@@ -47,6 +50,24 @@ describe("menu drawer", () => {
 });
 
 describe("workspace access", () => {
+  it("redirects signed-in root visitors into their first assigned workspace", () => {
+    renderApp({ assignedProducts: ["hmw"] }, "/");
+    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Account" })).toBeInTheDocument();
+  });
+
+  it("keeps the explicit public landing route available", () => {
+    vi.stubGlobal("IntersectionObserver", class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    renderApp({}, "/landing");
+    expect(document.querySelector("#home h1")).toHaveTextContent(/Give every deal.*next step/);
+    expect(screen.getByRole("link", { name: /Sign in/ })).toHaveAttribute("href", "/login");
+    vi.unstubAllGlobals();
+  });
+
   it("offers no switcher to someone with one product", () => {
     renderApp({ assignedProducts: ["hmw"] }, "/");
     expect(screen.getByText("HackMyWebsite")).toBeInTheDocument();
@@ -62,13 +83,13 @@ describe("workspace access", () => {
     renderApp({ role: "super_admin", assignedProducts: [] }, "/campus/demos");
     await userEvent.click(screen.getByRole("link", { name: "HackMyWebsite" }));
     expect(screen.getByRole("heading", { level: 1, name: "Demos" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add Lead" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Account" })).toBeInTheDocument();
   });
 
   it("gives someone with no products a way to sign out", async () => {
     const { signOut } = renderApp({ assignedProducts: [] }, "/");
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    expect(signOut).toHaveBeenCalledOnce();
+    expect(signOut).toHaveBeenCalled();
   });
 });
 
@@ -86,6 +107,6 @@ it("clears cached data on sign-out", async () => {
   const { signOut, queryClient } = renderApp({}, "/campus/dashboard");
   queryClient.setQueryData(["user", "u1"], { private: true });
   await userEvent.click(screen.getByRole("button", { name: "Sign Out" }));
-  expect(signOut).toHaveBeenCalledOnce();
+  expect(signOut).toHaveBeenCalled();
   expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
 });

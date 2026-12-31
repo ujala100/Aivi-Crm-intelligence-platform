@@ -50,6 +50,7 @@ describe("Archive", () => {
     const success = vi.spyOn(toast, "success");
     const api = startFakeApi([makeAccount(1), makeAccount(2), makeAccount(3, { stage: 9 })]);
     await open("pipeline");
+    await user.click(screen.getByRole("tab", { name: "All deals" }));
     await screen.findByText("Lead 3");
     api.forget();
     const { promise, release } = hold();
@@ -66,7 +67,8 @@ describe("Archive", () => {
     await waitFor(() => expect(dialog()).not.toBeInTheDocument());
     expect(success).toHaveBeenCalledWith("Lead 1 archived");
     expect(column("1. Start").queryByText("Lead 1")).not.toBeInTheDocument();
-    expect(column("1. Start").getByText("INR 1.00 L")).toBeInTheDocument();
+    // The column total and the one card left.
+    expect(column("1. Start").getAllByText("INR 1.00 L")).toHaveLength(2);
     await waitFor(() => expect(screen.getByRole("region", { name: "1. Start" })).toHaveFocus());
     expect(api.sent("/accounts/1")).toMatchObject([{ method: "DELETE", body: undefined }]);
     expect(api.sent("/accounts").map(({ query }) => query.stage)).toEqual(["1"]);
@@ -107,6 +109,55 @@ describe("Archive", () => {
     expect(dialog()).not.toBeInTheDocument();
     expect(screen.queryByText("Lead 1")).not.toBeInTheDocument();
     expect(screen.getByText("Lead 2")).toBeInTheDocument();
+  });
+});
+
+describe("Cards view of Leads", () => {
+  const showCards = () => user.click(screen.getByRole("tab", { name: "Cards" }));
+  const cards = () => within(screen.getByRole("region", { name: "Lead cards" }));
+
+  it("has no admin actions for associates", async () => {
+    startFakeApi([makeAccount(1)]);
+    await open("leads", "associate");
+    await showCards();
+    expect(cards().getByRole("button", { name: "Lead 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /archive|assign|reclaim/i })).not.toBeInTheDocument();
+  });
+
+  it("archives a lead", async () => {
+    startFakeApi([makeAccount(1), makeAccount(2)]);
+    await open("leads");
+    await showCards();
+    await click("Archive Lead 1");
+    await click("Archive lead");
+    await waitFor(() => expect(cards().queryByText("Lead 1")).not.toBeInTheDocument());
+    expect(cards().getByText("Lead 2")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
+  });
+
+  it("shares its selection with the table and assigns it", async () => {
+    const api = startFakeApi([makeAccount(1), makeAccount(2)]);
+    await open("leads");
+    await user.click(screen.getByRole("checkbox", { name: "Select Lead 1" }));
+    await showCards();
+    expect(screen.getByRole("checkbox", { name: "Select Lead 1" })).toBeChecked();
+    await user.click(screen.getByRole("checkbox", { name: "Select Lead 2" }));
+    await click("Assign to rep");
+    const rep = screen.getByRole("combobox", { name: "Rep" });
+    await waitFor(() => expect(rep).toBeEnabled());
+    await user.click(rep);
+    await user.click(screen.getByRole("option", { name: "Neha Kulkarni" }));
+    await click("Assign leads");
+    await waitFor(() => expect(cards().getAllByText("Neha Kulkarni")).toHaveLength(2));
+    expect(api.sent("/accounts/bulk-assign")[0]?.body).toEqual({ account_ids: [1, 2], assigned_rep_uid: "r2" });
+  });
+
+  it("keeps Export disabled", async () => {
+    startFakeApi([makeAccount(1)]);
+    await open("leads");
+    await user.click(screen.getByRole("checkbox", { name: "Select Lead 1" }));
+    expect(screen.getByRole("button", { name: "Export" })).toBeDisabled();
   });
 });
 

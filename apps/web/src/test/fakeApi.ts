@@ -104,7 +104,14 @@ export function startFakeApi(accounts: Account[]) {
     /** Return a promise to hold that request's answer back. */
     holdWhen: (_request: FakeRequest): Promise<void> | undefined => undefined,
     /** Requests so far for one path, newest last. */
-    sent: (path: string) => requests.filter((request) => request.path === path),
+    sent: (path: string) => {
+      const [requestPath, queryString] = path.split("?", 2);
+      const query = new URLSearchParams(queryString);
+      return requests.filter((request) =>
+        request.path === requestPath &&
+        [...query.entries()].every(([key, value]) => request.query[key] === value)
+      );
+    },
     forget: () => void requests.splice(0)
   };
 
@@ -118,6 +125,8 @@ export function startFakeApi(accounts: Account[]) {
         (query.callback_due !== "overdue" ||
           (row.next_callback_at !== null && new Date(row.next_callback_at) < new Date())) &&
         (query.rotting !== "true" || (row.stage >= 1 && row.stage <= 9 && isStale(row, 7))) &&
+        (query.callback_due !== "today" ||
+          (row.next_callback_at !== null && new Date(row.next_callback_at).toDateString() === new Date().toDateString())) &&
         (query.q === undefined || row.name.toLowerCase().includes(query.q.toLowerCase()))
     );
 
@@ -173,6 +182,34 @@ export function startFakeApi(accounts: Account[]) {
       if (!api.accounts.some((row) => row.account_id === archivedId)) return fail(ALREADY_ARCHIVED);
       api.accounts = api.accounts.filter((row) => row.account_id !== archivedId);
       return ok({ accountId: Number(archivedId), archived: true });
+    }
+    if (method === "GET" && path === "/analytics/summary") {
+      const rows = matching(request, false);
+      const countsByStage: Record<string, number> = {};
+      const valueByStageInr: Record<string, number> = {};
+      for (const stage of STAGES) {
+        const inStage = rows.filter((row) => row.stage === stage.code);
+        countsByStage[String(stage.code)] = inStage.length;
+        valueByStageInr[String(stage.code)] = inStage.reduce((sum, row) => sum + Number(row.deal_value_inr), 0);
+      }
+      const activeLeadsCount = rows.filter((row) => STAGES[row.stage]?.includedInOpenPipeline).length;
+      const openPipelineInr = rows.filter((row) => STAGES[row.stage]?.includedInOpenPipeline).reduce((sum, row) => sum + Number(row.deal_value_inr), 0);
+      const committedRevenueInr = rows.filter((row) => row.stage === 8 || row.stage === 9).reduce((sum, row) => sum + Number(row.deal_value_inr), 0);
+      const wonRevenueInr = rows.filter((row) => row.stage === 10).reduce((sum, row) => sum + Number(row.deal_value_inr), 0);
+      return ok({ workspace: query.workspace, wins: countsByStage["10"] ?? 0, activeLeadsCount, openPipelineInr, committedRevenueInr, wonRevenueInr,
+        poolToWinRate: 0, qualifiedWinRate: 0, countsByStage, valueByStageInr });
+    }
+    if (method === "POST" && /^\/accounts\/\d+\/calls$/.test(path) && body) {
+      return ok({ call: { ...body, account_id: path.split("/")[2] } });
+    }
+    if (method === "GET" && /^\/accounts\/\d+\/calls$/.test(path)) {
+      return ok({ calls: [] });
+    }
+    const detailId = /^\/accounts\/(\d+)$/.exec(path)?.[1];
+    if (method === "GET" && detailId) {
+      const account = api.accounts.find((row) => row.account_id === detailId);
+      if (!account) throw new Error(`No fake account exists for ${detailId}.`);
+      return ok({ account, recentCalls: [], recentActivity: [] });
     }
     const id = /^\/accounts\/(\d+)\/transition$/.exec(path)?.[1];
     const account = api.accounts.find((row) => row.account_id === id);

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { StageCode } from "@aivi/shared";
-import { ArchiveIcon, PencilIcon } from "lucide-react";
+import { ArchiveIcon, CalendarDaysIcon, PencilIcon } from "lucide-react";
 import { WORKSPACE_LABELS } from "@/components/layout/workspaceLabels";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { BOARD_STAGES, isOverdue } from "./filters";
 import { archiveButtonId } from "./focus";
-import { formatDate, formatPhone, formatPlan } from "./format";
+import { formatDate, formatInr, formatPhone, formatPlan } from "./format";
 import { DialButton } from "./DialButton";
 import type { Account } from "./types";
 
@@ -22,6 +22,7 @@ interface LeadCardProps {
   now: Date;
   /** A stage change is waiting for the server. */
   saving?: boolean;
+  sampleData?: boolean;
   onStageChange: (account: Account, stage: StageCode) => void;
 }
 
@@ -34,7 +35,15 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function LeadCard({ account, repName, now, saving = false, onStageChange, onArchive }: LeadCardProps) {
+export function LeadCard({
+  account,
+  repName,
+  now,
+  saving = false,
+  sampleData = false,
+  onStageChange,
+  onArchive
+}: LeadCardProps) {
   const { workspace, name, next_callback_at: callbackAt } = account;
   const location = [account.city, account.state_region].filter(Boolean).join(", ");
   const overdue = isOverdue(account, now);
@@ -42,7 +51,7 @@ export function LeadCard({ account, repName, now, saving = false, onStageChange,
 
   return (
     <li>
-      <Card className="space-y-3 p-3.5 text-xs">
+      <Card className="space-y-3 rounded-xl border-border bg-card p-3.5 text-xs shadow-sm">
         <div className="flex items-start justify-between gap-2">
           <h3 className="text-sm leading-snug font-semibold">{name}</h3>
           {/* TODO(Priyanshi): connect the edit pop-up, then remove `disabled`. */}
@@ -66,7 +75,18 @@ export function LeadCard({ account, repName, now, saving = false, onStageChange,
             )}
           </div>
         </div>
-        <p className="border-t pt-3 text-muted-foreground">{location || "No location"}</p>
+        <div className="flex items-center justify-between gap-2 border-t pt-3">
+          <p className="truncate text-muted-foreground">{location || "No location"}</p>
+          <span className="shrink-0 rounded-full bg-secondary px-2 py-1 text-[10px] font-medium text-secondary-foreground">{formatPlan(workspace, account.pricing_slab)}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-semibold tabular-nums text-foreground">{formatInr(Number(account.deal_value_inr))}</span>
+          <span className="max-w-28 truncate text-muted-foreground">{repName}</span>
+        </div>
+        <div className="rounded-lg border border-primary/15 bg-primary/5 p-2.5 text-primary">
+          <p className="font-semibold">{sampleData ? "TODO(api) · Sample note unavailable" : "TODO(api) · Call note unavailable"}</p>
+          <p className="mt-1 text-muted-foreground">Latest call note is not available on this account record.</p>
+        </div>
         <dl className="space-y-2 border-t pt-3">
           <Field label="Stage">
             <Select
@@ -121,10 +141,14 @@ export function LeadCard({ account, repName, now, saving = false, onStageChange,
             <span className="sr-only">{overdue ? "Overdue callback: " : "Next callback: "}</span>
             {callbackAt ? <time dateTime={callbackAt}>{formatDate(callbackAt)}</time> : "No callback"}
           </p>
-          <p className="truncate rounded-md bg-muted px-2.5 py-1.5">
-            <span className="sr-only">Rep: </span>
-            {repName}
-          </p>
+        </div>
+        <div className="grid grid-cols-[1fr_1fr_auto] gap-2 border-t pt-3">
+          <DialButton name={name} phone={account.primary_phone} />
+          <Button size="sm" variant="outline" disabled title="TODO(api): schedule meeting" aria-label={`Schedule meeting with ${name}`}><CalendarDaysIcon className="mr-1 size-3.5" />Calendar</Button>
+          <Select value={String(account.stage)} disabled={saving} onValueChange={(value) => onStageChange(account, Number(value) as StageCode)}>
+            <SelectTrigger size="sm" className="w-auto" aria-label={`Move ${name}`}><SelectValue placeholder="Move" /></SelectTrigger>
+            <SelectContent>{BOARD_STAGES.map((stage) => <SelectItem key={stage.code} value={String(stage.code)}>{stage.labels[workspace]}</SelectItem>)}</SelectContent>
+          </Select>
         </div>
       </Card>
     </li>

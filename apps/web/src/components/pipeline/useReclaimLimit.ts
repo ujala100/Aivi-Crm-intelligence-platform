@@ -20,7 +20,7 @@ export function useReclaimLimit(workspace: Workspace) {
   if (isSample) {
     const now = new Date();
     return {
-      limit: sample.accounts?.filter((account) => isReclaimStage(account.stage) && isStalled(account, now)).length,
+      limit: sample.data?.accounts.filter((account) => isReclaimStage(account.stage) && isStalled(account, now)).length,
       error: undefined,
       retry: () => void sample.retry()
     };

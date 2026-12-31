@@ -30,9 +30,10 @@ interface LeadsTableProps {
     | undefined;
   /** Undefined hides the archive buttons, for people who may not archive. */
   onArchive?: (account: Account) => void;
+  onOpen?: (account: Account) => void;
 }
 
-export function LeadsTable({ workspace, accounts, repNames, now, selection, onArchive }: LeadsTableProps) {
+export function LeadsTable({ workspace, accounts, repNames, now, selection, onArchive, onOpen }: LeadsTableProps) {
   const pageIds = accounts?.map((account) => account.account_id) ?? [];
   const selectedOnPage = pageIds.filter((id) => selection?.ids.has(id)).length;
   const allSelected = pageIds.length > 0 && selectedOnPage === pageIds.length;
@@ -113,7 +114,7 @@ export function LeadsTable({ workspace, accounts, repNames, now, selection, onAr
                 </TableCell>
               )}
               <TableHead scope="row" title={name} className="max-w-40 truncate font-semibold 2xl:max-w-80">
-                {name}
+                {onOpen ? <button type="button" className="max-w-full truncate text-left hover:text-primary hover:underline" onClick={() => onOpen(account)} aria-label={`Open details for ${name}`}>{name}</button> : name}
               </TableHead>
               <TableCell title={location} className="text-muted-foreground">
                 {shortLocation}

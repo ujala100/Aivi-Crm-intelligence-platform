@@ -4,8 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useSignedInSession } from "@/lib/session";
 import { canReclaim } from "./reclaim";
-import type { Account } from "./types";
+import type { Account, Rep } from "./types";
 import type { LeadActions } from "./useLeadActions";
+
+interface AccountsData {
+  accounts: Account[];
+  reps: readonly Rep[];
+}
 
 /** Changes the invented leads in the browser's memory. Nothing is saved. */
 function useSampleChange(workspace: Workspace) {
@@ -14,9 +19,9 @@ function useSampleChange(workspace: Workspace) {
   const { uid } = user;
   return useCallback(
     (change: (accounts: Account[]) => Account[]) =>
-      queryClient.setQueryData<Account[]>(
+      queryClient.setQueryData<AccountsData>(
         queryKeys.accountList(uid, workspace),
-        (accounts) => accounts && change(accounts)
+        (data) => data && { ...data, accounts: change(data.accounts) }
       ),
     [queryClient, uid, workspace]
   );
@@ -69,11 +74,11 @@ export function useSampleAccounts(workspace: Workspace, { enabled = true } = {})
 
   const query = useQuery({
     queryKey: queryKeys.accountList(user.uid, workspace),
-    queryFn: async (): Promise<Account[]> => {
+    queryFn: async (): Promise<AccountsData> => {
       // Same check as `isSampleMode`, written out so production builds drop this import.
       if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_AUTH === "true") {
-        const { fetchSampleAccounts } = await import("@/mocks/sampleAccounts");
-        return fetchSampleAccounts(user, workspace);
+        const { fetchSampleAccounts, SAMPLE_TEAM } = await import("@/mocks/sampleAccounts");
+        return { accounts: await fetchSampleAccounts(user, workspace), reps: SAMPLE_TEAM };
       }
       throw new Error("Sample leads exist only in sample mode.");
     },
@@ -98,7 +103,7 @@ export function useSampleAccounts(workspace: Workspace, { enabled = true } = {})
 
   return {
     /** Undefined until loaded. Show skeletons, never zeros. */
-    accounts: query.data,
+    data: query.data,
     isError: query.isError,
     retry: query.refetch,
     moveToStage

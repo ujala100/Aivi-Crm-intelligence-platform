@@ -3,13 +3,14 @@ import type { Workspace } from "@aivi/shared";
 import { isSampleMode } from "./dataMode";
 import { getStates, sortAccounts } from "./filters";
 import { applyLeadFilters, toSearchTerm, type LeadFilterValues } from "./leadFilters";
-import type { Account } from "./types";
+import type { Account, Rep } from "./types";
 import { getErrorMessage, useAccountPage } from "./useLiveAccounts";
 import { useSampleAccounts } from "./useSampleAccounts";
+import { useTeam } from "./useTeam";
 
 const TYPING_DELAY_MS = 300;
 
-export interface LeadsPageData {
+interface LeadsData {
   isSample: boolean;
   /** One page of leads. Undefined while loading. */
   accounts: Account[] | undefined;
@@ -21,6 +22,13 @@ export interface LeadsPageData {
   now: Date;
   error: string | undefined;
   retry: () => void;
+}
+
+export interface LeadsPageData extends LeadsData {
+  /** Names for lead owners. */
+  repNames: ReadonlyMap<string, string>;
+  /** Choices for the Rep filter. */
+  reps: readonly Rep[];
 }
 
 /** The value once it has stopped changing. Clearing it takes effect at once. */
@@ -39,7 +47,7 @@ function useLiveLeadsPage(
   page: number,
   pageSize: number,
   enabled: boolean
-): LeadsPageData {
+): LeadsData {
   const search = useSettled(toSearchTerm(filters.search));
   const query = useAccountPage(
     workspace,
@@ -73,8 +81,9 @@ function useSampleLeadsPage(
   page: number,
   pageSize: number,
   enabled: boolean
-): LeadsPageData {
-  const { accounts, isError, retry } = useSampleAccounts(workspace, { enabled });
+): LeadsData {
+  const { data, isError, retry } = useSampleAccounts(workspace, { enabled });
+  const accounts = data?.accounts;
   const { leads, now } = useMemo(() => {
     const now = new Date();
     return { now, leads: accounts && sortAccounts(applyLeadFilters(accounts, filters, now), "recently_active") };
@@ -92,10 +101,11 @@ function useSampleLeadsPage(
 }
 
 /** The leads table's data, from the real API or, in sample mode, from the invented leads. */
-export function useLeadsPage(workspace: Workspace, filters: LeadFilterValues, page: number, pageSize: number) {
+export function useLeadsPage(workspace: Workspace, filters: LeadFilterValues, page: number, pageSize: number): LeadsPageData {
   const isSample = isSampleMode();
   // Hooks must always run, so the unused one is switched off instead of skipped.
   const live = useLiveLeadsPage(workspace, filters, page, pageSize, !isSample);
   const sample = useSampleLeadsPage(workspace, filters, page, pageSize, isSample);
-  return isSample ? sample : live;
+  const { repNames, reps } = useTeam(workspace);
+  return { ...(isSample ? sample : live), repNames, reps };
 }

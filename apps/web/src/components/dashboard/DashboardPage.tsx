@@ -1,801 +1,183 @@
-import { useState } from "react";
-import { STAGES, PRICING_SLABS } from "@aivi/shared";
-import {
-  IndianRupee, Users, TrendingUp, Percent,
-  PhoneCall, AlertCircle, Trophy, CalendarDays
-} from "lucide-react";
-import {
-  ResponsiveContainer, Line, XAxis, YAxis, CartesianGrid,
-  Tooltip, BarChart, Bar, PieChart, Pie, Cell, ComposedChart
-} from "recharts";
+import { useMemo, useState } from "react";
+import { PRICING_SLABS, STAGES, type Workspace } from "@aivi/shared";
+import { ArrowUpRightIcon, CalendarDaysIcon } from "lucide-react";
+import { Link } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { WORKSPACE_LABELS } from "@/components/layout/workspaceLabels";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useCurrentWorkspace } from "@/components/layout/useCurrentWorkspace";
+import { ApiError, useApiClient } from "@/lib/apiClient";
+import { queryKeys } from "@/lib/queryKeys";
+import { useSignedInSession } from "@/lib/session";
+import { formatDate, formatInr } from "@/components/pipeline/format";
+import { DialButton } from "@/components/pipeline/DialButton";
+import { isSampleMode } from "@/components/pipeline/dataMode";
+import { NO_LEAD_FILTERS } from "@/components/pipeline/leadFilters";
+import { useLeadsPage } from "@/components/pipeline/useLeadsPage";
+import { useSampleAccounts } from "@/components/pipeline/useSampleAccounts";
+import type { Account } from "@/components/pipeline/types";
 
-const stageCounts = [15, 25, 20, 15, 10, 10, 8, 5, 4, 3, 18];
+interface AnalyticsSummary {
+  workspace: Workspace;
+  wins: number;
+  activeLeadsCount: number;
+  openPipelineInr: number;
+  committedRevenueInr: number;
+  wonRevenueInr: number;
+  poolToWinRate: number;
+  qualifiedWinRate: number;
+  countsByStage: Record<string, number>;
+  valueByStageInr: Record<string, number>;
+}
 
-
-const stateData = [
-  { name: "Madhya Pradesh", value: 35 },
-  { name: "Maharashtra", value: 25 },
-  { name: "Delhi", value: 20 },
-  { name: "Gujarat", value: 15 },
-  { name: "Others", value: 5 },
-];
-
-const claimData = [
-  { month: "Jan", claims: 12, revenue: 12000 },
-  { month: "Feb", claims: 18, revenue: 18000 },
-  { month: "Mar", claims: 15, revenue: 15000 },
-  { month: "Apr", claims: 25, revenue: 25000 },
-  { month: "May", claims: 30, revenue: 30000 },
-  { month: "Jun", claims: 38, revenue: 38000 },
-];
-
-const reps = [
-  { name: "Ananya", calls: 85, demos: 12, deals: 5, revenue: 25000 },
-  { name: "Rahul", calls: 72, demos: 10, deals: 4, revenue: 20000 },
-  { name: "Priya", calls: 65, demos: 8, deals: 3, revenue: 15000 },
-  { name: "Arjun", calls: 54, demos: 6, deals: 2, revenue: 10000 },
-];
-
-const alerts = [
-  {
-    title: "Urgent Callbacks",
-    count: 5,
-    description: "Leads waiting for follow-up",
-  },
-  {
-    title: "Pending Demos",
-    count: 3,
-    description: "Demos scheduled for today",
-  },
-  {
-    title: "High Priority Leads",
-    count: 8,
-    description: "Potential conversion opportunities",
-  },
-];
-
-type CallPeriod = "Today" | "Yesterday" | "Last 7 Days";
-
-type CallRow = {
-  rep: string;
-  calls: number;
-  connected: number;
-  busy: number;
-  demos: number;
+type CallPeriod = "Today" | "Yesterday" | "Last 7 Days" | "Last 30 days";
+const callMetrics: Record<CallPeriod, [number, number, number, number]> = {
+  Today: [60, 44, 9, 7],
+  Yesterday: [38, 27, 5, 4],
+  "Last 7 Days": [222, 155, 31, 28],
+  "Last 30 days": [684, 472, 96, 84]
 };
+const monthlyBars = [42, 55, 49, 68, 77, 91];
+const months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const panel = "rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm";
 
-type CallLog = {
-  id: string;
-  time: string;
-  rep: string;
-  company: string;
-  note: string;
-  status: string;
-};
+function getGreeting(hour: number): string {
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
 
-const callsByPeriod: Record<
-  CallPeriod,
-  { rows: CallRow[]; logs: CallLog[] }
-> = {
-  Today: {
-    rows: [
-      { rep: "Ananya", calls: 24, connected: 18, busy: 6, demos: 4 },
-      { rep: "Rahul", calls: 20, connected: 14, busy: 6, demos: 3 },
-      { rep: "Priya", calls: 16, connected: 12, busy: 4, demos: 2 },
-    ],
-    logs: [
-      {
-        id: "1",
-        time: "10:30 AM",
-        rep: "Ananya",
-        company: "ABC Technologies",
-        note: "Demo scheduled",
-        status: "Connected",
-      },
-      {
-        id: "2",
-        time: "11:15 AM",
-        rep: "Rahul",
-        company: "XYZ Solutions",
-        note: "Follow-up required",
-        status: "Busy",
-      },
-      {
-        id: "3",
-        time: "12:00 PM",
-        rep: "Priya",
-        company: "PQR Services",
-        note: "Interested in proposal",
-        status: "Connected",
-      },
-    ],
-  },
+function sampleSummary(accounts: Account[], workspace: Workspace): AnalyticsSummary {
+  const countsByStage: Record<string, number> = {};
+  const valueByStageInr: Record<string, number> = {};
+  for (const stage of STAGES) {
+    const rows = accounts.filter((account) => account.stage === stage.code);
+    countsByStage[String(stage.code)] = rows.length;
+    valueByStageInr[String(stage.code)] = rows.reduce((sum, row) => sum + Number(row.deal_value_inr), 0);
+  }
+  const activeLeadsCount = accounts.filter((account) => STAGES[account.stage]?.includedInOpenPipeline).length;
+  const openPipelineInr = accounts.filter((account) => STAGES[account.stage]?.includedInOpenPipeline)
+    .reduce((sum, account) => sum + Number(account.deal_value_inr), 0);
+  const committedRevenueInr = accounts.filter((account) => account.stage === 8 || account.stage === 9)
+    .reduce((sum, account) => sum + Number(account.deal_value_inr), 0);
+  const wonRevenueInr = accounts.filter((account) => account.stage === 10)
+    .reduce((sum, account) => sum + Number(account.deal_value_inr), 0);
+  const wins = countsByStage["10"] ?? 0;
+  const denominator = STAGES.filter((stage) => stage.includedInWinRateDenominator)
+    .reduce((sum, stage) => sum + (countsByStage[String(stage.code)] ?? 0), 0);
+  const qualified = STAGES.filter((stage) => stage.includedInQualifiedDenominator)
+    .reduce((sum, stage) => sum + (countsByStage[String(stage.code)] ?? 0), 0);
+  return { workspace, wins, activeLeadsCount, openPipelineInr, committedRevenueInr, wonRevenueInr,
+    poolToWinRate: denominator ? wins / denominator : 0, qualifiedWinRate: qualified ? wins / qualified : 0,
+    countsByStage, valueByStageInr };
+}
 
-  Yesterday: {
-    rows: [
-      { rep: "Ananya", calls: 20, connected: 15, busy: 5, demos: 3 },
-      { rep: "Rahul", calls: 18, connected: 12, busy: 6, demos: 2 },
-    ],
-    logs: [
-      {
-        id: "4",
-        time: "2:30 PM",
-        rep: "Ananya",
-        company: "LMN Enterprises",
-        note: "Proposal discussed",
-        status: "Connected",
-      },
-    ],
-  },
-
-  "Last 7 Days": {
-    rows: [
-      { rep: "Ananya", calls: 85, connected: 60, busy: 25, demos: 12 },
-      { rep: "Rahul", calls: 72, connected: 50, busy: 22, demos: 10 },
-      { rep: "Priya", calls: 65, connected: 45, busy: 20, demos: 8 },
-    ],
-    logs: [
-      {
-        id: "5",
-        time: "Monday, 11:00 AM",
-        rep: "Priya",
-        company: "STU Enterprises",
-        note: "Demo completed",
-        status: "Connected",
-      },
-    ],
-  },
-};
-
-const violet = "#8B5CF6";
-const palette = [
-  "#8B5CF6",
-  "#A78BFA",
-  "#C4B5FD",
-  "#DDD6FE",
-  "#6D28D9",
-];
-
-const panel =
-  "rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm";
-
-const heading = "text-base font-semibold text-foreground";
-const sub = "mt-1 text-xs text-muted-foreground";
-const muted = "text-muted-foreground";
-
-const money = (value: number) =>
-  `₹${value.toLocaleString("en-IN")}`;
-
-const compactMoney = (v: number) =>
-  v >= 100000
-    ? `₹${Number((v / 100000).toFixed(1))}L`
-    : v >= 1000
-      ? `₹${Number((v / 1000).toFixed(1))}k`
-      : money(v);
-
-function Empty({
-  text = "No data available yet",
-}: {
-  text?: string;
-}) {
-  return (
-    <div className="flex h-full min-h-[100px] items-center justify-center text-center text-sm text-muted-foreground">
-      {text}
+function CallbackCard({ account, overdue }: { account: Account; overdue: boolean }) {
+  return <article className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-background p-3">
+    <div className="min-w-0 flex-1">
+      <p className={`text-xs font-medium ${overdue ? "text-destructive" : "text-muted-foreground"}`}>
+        {overdue ? "Overdue" : "Due today"}{account.next_callback_at ? ` · ${formatDate(account.next_callback_at)}` : ""}
+      </p>
+      <p className="mt-1 truncate text-sm font-semibold text-foreground">{account.name}</p>
+      <p className="truncate text-xs text-muted-foreground">{account.primary_contact_name ?? "Contact not listed"}</p>
     </div>
-  );
+    <DialButton name={account.name} phone={account.primary_phone} />
+  </article>;
 }
 
 export function DashboardPage() {
   const workspace = useCurrentWorkspace();
-  const isCampus = workspace === "campus";
-
+  const { user } = useSignedInSession();
+  const api = useApiClient();
+  const sampleMode = isSampleMode();
   const [period, setPeriod] = useState<CallPeriod>("Today");
-
- const stageData  = STAGES.map((stage) => ({
-    code: stage.code,
-    stage: stage.labels[workspace],
-    count: stageCounts[stage.code] ?? 0,
-    open: stage.includedInOpenPipeline,
-    winDenominator: stage.includedInWinRateDenominator,
-  }));
-
-    const pricing = PRICING_SLABS[workspace];
-
-  const eligibleOpenLeads = stageData
-    .filter((stage) => stage.code !== 0 && stage.open)
-    .flatMap((stage) =>
-      Array.from({ length: stage.count }, () => stage),
-    );
-
-  const planData = pricing.map((slab, index) => {
-    const count = eligibleOpenLeads.filter(
-      (_, leadIndex) => leadIndex % pricing.length === index,
-    ).length;
-
-    return {
-      plan: slab.label,
-      count,
-      value: count * slab.amountInr,
-    };
+  const sample = useSampleAccounts(workspace, { enabled: sampleMode });
+  const analytics = useQuery({
+    queryKey: queryKeys.analyticsSummary(user.uid, workspace),
+    queryFn: async ({ signal }) => (await api.get<AnalyticsSummary>("/analytics/summary", { query: { workspace }, signal })).data,
+    enabled: !sampleMode
   });
+  const overdue = useLeadsPage(workspace, { ...NO_LEAD_FILTERS, callback: "overdue" }, 1, 3);
+  const dueToday = useLeadsPage(workspace, { ...NO_LEAD_FILTERS, callback: "today" }, 1, 3);
+  const summary = sampleMode
+    ? sample.data && sampleSummary(sample.data.accounts, workspace)
+    : analytics.data;
+  const fullName = user.fullName.trim();
+  const firstName = fullName.split(/\s+/)[0] || "there";
+  const now = new Date();
+  const localTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", hourCycle: "h23" }).format(now);
+  const callValues = callMetrics[period];
+  const pricing = PRICING_SLABS[workspace];
+  const callbacks = overdue.accounts ?? [];
+  const upcoming = dueToday.accounts ?? [];
+  const signedValue = (summary?.committedRevenueInr ?? 0) + (summary?.wonRevenueInr ?? 0);
+  const progress = 68;
+  const target = 2_250_000;
+  const left = Math.round(target * (1 - progress / 100));
+  const dateLine = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
+  const stateBars = useMemo(() => {
+    const rows = sample.data?.accounts ?? [];
+    const grouped = new Map<string, number>();
+    for (const row of rows) grouped.set(row.state_region ?? "Not set", (grouped.get(row.state_region ?? "Not set") ?? 0) + 1);
+    return [...grouped].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  }, [sample.data]);
+  const summaryError = !sampleMode && analytics.error instanceof ApiError ? analytics.error.message : undefined;
+  const sampleNote = <Badge variant="amber">Sample data · TODO(api): team activity, monthly history and target</Badge>;
 
-  const wonLeads =
-    stageData.find((stage) => stage.code === 10)?.count ?? 0;
-
-  const defaultPrice =
-    pricing.find((slab) => slab.isDefault)?.amountInr ?? 0;
-
-  const totalRevenue = wonLeads * defaultPrice;
-
-  const activeLeads = eligibleOpenLeads.length;
-
-  const openPipeline = planData.reduce(
-    (sum, plan) => sum + plan.value,
-    0,
-  );
-
-  const winDenominator = stageData
-    .filter(
-      (stage) =>
-        stage.code !== 0 && stage.winDenominator,
-    )
-    .reduce((sum, stage) => sum + stage.count, 0);
-
-  const winRate = winDenominator
-    ? Math.round((wonLeads / winDenominator) * 100)
-    : 0;
-  const funnelData = stageData
-    .filter((stage) => [1, 2, 5, 8, 10].includes(stage.code))
-    .map((stage) => ({
-      stage: stage.stage,
-      count: stage.count,
-    }));
-
-  const maxStageCount = Math.max(
-    ...stageData.map((stage) => stage.count),
-    1,
-  );
-
-  const { rows, logs } = callsByPeriod[period];
-
-  const calls = rows.reduce((sum, row) => sum + row.calls, 0);
-  const connected = rows.reduce(
-    (sum, row) => sum + row.connected,
-    0,
-  );
-  const demos = rows.reduce((sum, row) => sum + row.demos, 0);
-
-  const rate = calls
-    ? `${Math.round((connected / calls) * 100)}%`
-    : "—";
-
-  const kpis = [
-    {
-      title: "Total Revenue",
-      value: money(totalRevenue),
-      subtitle: "Sample won revenue",
-      icon: IndianRupee,
-    },
-    {
-      title: "Active Leads",
-      value: String(activeLeads),
-      subtitle: "Open pipeline leads",
-      icon: Users,
-    },
-    {
-      title: "Open Pipeline",
-      value: money(openPipeline),
-      subtitle: "Sample potential revenue",
-      icon: TrendingUp,
-    },
-    {
-      title: "Win Rate",
-      value: `${winRate}%`,
-      subtitle: "Won leads / eligible leads",
-      icon: Percent,
-    },
-  ];
-
-  const callKpis = [
-    { title: "Total Calls", value: String(calls) },
-    { title: "Connected Calls", value: String(connected) },
-    { title: "Connection Rate", value: rate },
-    { title: "Demos Scheduled", value: String(demos) },
-  ];
-
-  return (
-    <div className="bg-background p-4 text-foreground md:p-6">
-      <header className="mb-6">
-        <p className="text-xs font-medium uppercase tracking-wider text-primary">
-          Revenue overview
-        </p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight md:text-3xl">
-          Revenue Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Track revenue, conversions and team performance
-        </p>
-        <p className="mt-2 text-sm font-medium text-primary">
-          Sample data · For demonstration purposes only
-        </p>
-      </header>
-
-      <section
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        aria-label="Revenue KPIs"
-      >
-        {kpis.map(
-          ({ title, value, subtitle, icon: Icon }, index) => (
-            <article
-              key={title}
-              className={
-                index === 0
-                  ? "rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-500 p-5 text-white shadow-sm"
-                  : panel
-              }
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium">{title}</p>
-                <Icon size={20} />
-              </div>
-              <p className="mt-4 text-3xl font-bold">{value}</p>
-              <p
-                className={`mt-2 text-xs ${
-                  index === 0 ? "text-violet-100" : muted
-                }`}
-              >
-                {subtitle}
-              </p>
-            </article>
-          ),
-        )}
-      </section>
-
-     <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-  <div className="min-w-0 space-y-5">
-    <section className={panel}>
-      <h2 className={heading}>Lead Status by Stage</h2>
-      <p className={sub}>
-        Lead distribution across pipeline stages
-      </p>
-
-      <div className="mt-5 space-y-4">
-        {stageData.map((item, index) => (
-          <div key={item.code}>
-            <div className="mb-1 flex justify-between text-sm">
-              <span>{item.stage}</span>
-              <span>{item.count}</span>
-            </div>
-
-            <div className="h-2 rounded-full bg-muted">
-              <div
-                className="h-full rounded-full"
-                style={{
-                  width: `${(item.count / maxStageCount) * 100}%`,
-                  backgroundColor: palette[index % palette.length],
-                }}
-              />
-            </div>
-          </div>
-        ))}
+  return <div className="space-y-5 pb-8">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">AIVI {WORKSPACE_LABELS[workspace].productName}</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-foreground">Revenue Dashboard</h1>
+        <p className="mt-1 text-xl font-semibold text-foreground">{getGreeting(Number(localTime))}, {firstName}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{dateLine} · AIVI {WORKSPACE_LABELS[workspace].productName}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{sampleMode ? `${callMetrics.Today[0]} of 225 team calls logged today` : "Team call total · TODO(api)"}. {overdue.total ?? "—"} callbacks overdue, {dueToday.total ?? "—"} due by tonight.</p>
       </div>
+      <div className="flex flex-wrap items-center gap-2">{sampleMode && sampleNote}<Button asChild variant="outline"><Link to="today"><CalendarDaysIcon className="size-4" />Open Today</Link></Button></div>
+    </header>
+
+    {summaryError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">Analytics could not load: {summaryError}</p>}
+
+    <section className="grid gap-3 sm:grid-cols-2" aria-label="Revenue summary">
+      <Card className={`${panel} flex items-center justify-between`}><div><p className="text-sm text-muted-foreground">Active Leads</p><p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.activeLeadsCount ?? "—"}</p></div><span className="text-xs text-muted-foreground">{WORKSPACE_LABELS[workspace].accountNoun} pipeline</span></Card>
+      <Card className={`${panel} flex items-center justify-between`}><div><p className="text-sm text-muted-foreground">Open Pipeline</p><p className="mt-1 text-2xl font-semibold tabular-nums">{summary ? formatInr(summary.openPipelineInr) : "—"}</p></div><span className="text-xs text-muted-foreground">Before signing</span></Card>
     </section>
 
-    {isCampus && (
-      <section className={panel}>
-        <h2 className={heading}>Leads by State</h2>
-        <p className={sub}>
-          Geographic distribution of leads
-        </p>
+    <section className="grid gap-4 xl:grid-cols-[1.3fr_1fr]" aria-label="Callbacks and activity">
+      <Card className={`${panel} space-y-4`}>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold">Callbacks <span className="text-muted-foreground">{overdue.total ?? "—"}</span></h2><p className="mt-1 text-xs text-muted-foreground">Overdue follow-ups that need your attention</p></div><Button asChild size="sm" variant="outline"><Link to="today">Open Today <ArrowUpRightIcon className="size-3.5" /></Link></Button></div>
+        {overdue.error && <p role="alert" className="text-sm text-destructive">Callbacks could not load: {overdue.error}</p>}
+        <div className="grid gap-2 md:grid-cols-3">{callbacks.map((account) => <CallbackCard key={account.account_id} account={account} overdue />)}{!callbacks.length && !overdue.error && <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">{overdue.total === 0 ? "No overdue callbacks." : "Loading overdue callbacks…"}</p>}</div>
+      </Card>
 
-        <div className="mt-4 h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart accessibilityLayer>
-              <Pie
-                data={stateData}
-                dataKey="value"
-                nameKey="name"
-                innerRadius="50%"
-                outerRadius="75%"
-                paddingAngle={3}
-              >
-                {stateData.map((item, index) => (
-                  <Cell
-                    key={item.name}
-                    fill={palette[index % palette.length]}
-                  />
-                ))}
-              </Pie>
-              <Tooltip />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-          {stateData.map((item, index) => (
-            <span
-              key={item.name}
-              className="flex items-center gap-1"
-            >
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{
-                  backgroundColor: palette[index % palette.length],
-                }}
-              />
-              {item.name}
-            </span>
-          ))}
-        </div>
-      </section>
-    )}
-
-    <section className={panel}>
-      <h2 className={heading}>
-        Claim &amp; Revenue Analytics
-      </h2>
-      <p className={sub}>
-        Monthly claims and revenue trend
-      </p>
-
-      <div className="mt-4 h-48">
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart
-            data={claimData}
-            margin={{ left: 0, right: 4 }}
-          >
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-            />
-            <XAxis
-              dataKey="month"
-              tick={{ fontSize: 11 }}
-            />
-            <YAxis
-              yAxisId="claims"
-              width={35}
-              tick={{ fontSize: 11 }}
-            />
-            <YAxis
-              yAxisId="revenue"
-              orientation="right"
-              width={65}
-              tickFormatter={(v) =>
-                compactMoney(Number(v))
-              }
-              tick={{ fontSize: 11 }}
-            />
-            <Tooltip
-              formatter={(value, name) =>
-                name === "Revenue"
-                  ? money(Number(value))
-                  : Number(value)
-              }
-            />
-            <Bar
-              name="Claims"
-              yAxisId="claims"
-              dataKey="claims"
-              fill="#C4B5FD"
-              radius={[6, 6, 0, 0]}
-            />
-            <Line
-              yAxisId="revenue"
-              name="Revenue"
-              type="monotone"
-              dataKey="revenue"
-              stroke={violet}
-              strokeWidth={2}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
-    </section>
-  </div>
-
-  <div className="min-w-0 space-y-5">
-    <section className={panel}>
-      <h2 className={heading}>Pipeline by Plan</h2>
-      <p className={sub}>
-        Potential revenue across plans
-      </p>
-
-      <div className="mt-4 h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={planData}>
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-            />
-            <XAxis
-              dataKey="plan"
-              tick={{ fontSize: 11 }}
-              interval={0}
-              angle={0}
-              textAnchor="middle"
-              height={40}
-            />
-            <YAxis
-              tickFormatter={(v) =>
-                compactMoney(Number(v))
-              }
-              tick={{ fontSize: 11 }}
-              width={65}
-            />
-            <Tooltip
-              formatter={(value) =>
-                money(Number(value))
-              }
-            />
-            <Bar
-              dataKey="value"
-              name="Potential revenue"
-              fill={violet}
-              radius={[8, 8, 0, 0]}
-            />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      <Card className={`${panel} space-y-4`}>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold">Team activity</h2><p className="mt-1 text-xs text-muted-foreground">Sample values · Team call rollup TODO(api)</p></div><label className="text-xs text-muted-foreground">Period <select aria-label="Activity period" className="ml-2 rounded-lg border border-border bg-background px-2 py-1.5 text-foreground" value={period} onChange={(event) => setPeriod(event.target.value as CallPeriod)}><option>Today</option><option>Yesterday</option><option>Last 7 Days</option><option>Last 30 days</option></select></label></div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{["Calls logged", "Connected", "Demos agreed", "Callbacks requested"].map((label, index) => <div key={label} className="rounded-xl bg-muted/60 p-3"><p className="text-xl font-semibold tabular-nums">{callValues[index]}</p><p className="mt-1 text-xs text-muted-foreground">{label}</p></div>)}</div>
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3">{(["Today", "Yesterday", "Last 7 Days"] as const).map((option) => <Button key={option} size="sm" variant={period === option ? "default" : "outline"} onClick={() => setPeriod(option)}>{option}</Button>)}</div>
+      </Card>
     </section>
 
-    <section className={panel}>
-      <h2 className={heading}>Conversion Analytics</h2>
-      <p className={sub}>
-        Lead counts at selected stages (not a sequential funnel)
-      </p>
-
-      <div className="mt-4 h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={funnelData}
-            layout="vertical"
-            margin={{ left: 8, right: 12 }}
-          >
-            <CartesianGrid
-              strokeDasharray="3 3"
-              horizontal={false}
-            />
-            <XAxis
-              type="number"
-              allowDecimals={false}
-              tick={{ fontSize: 11 }}
-            />
-            <YAxis
-              type="category"
-              dataKey="stage"
-              width={125}
-              tick={{ fontSize: 11 }}
-            />
-            <Tooltip />
-            <Bar
-              dataKey="count"
-              name="Leads"
-              fill={violet}
-              radius={[0, 6, 6, 0]}
-            />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+    <section className="grid gap-4 lg:grid-cols-2" aria-label="Revenue and target">
+      <Card className={`${panel} overflow-hidden bg-gradient-to-br from-primary/10 via-card to-card`}>
+        <div className="flex items-start justify-between gap-4"><div><p className="text-sm font-medium">Signed &amp; pilot value</p><p className="mt-1 text-xs text-muted-foreground">Sample history · +12% vs previous month <span className="ml-1">({formatInr(signedValue)})</span></p></div><Badge variant="amber">{sampleMode ? "Sample history" : "History TODO(api)"}</Badge></div>
+        <p className="mt-5 text-4xl font-semibold tracking-tight tabular-nums">{summary ? formatInr(signedValue) : "—"}</p>
+        <div className="mt-5 flex h-24 items-end gap-2" aria-label="Monthly signed and pilot value sample history">{monthlyBars.map((value, index) => <div key={months[index]} className="flex h-full flex-1 flex-col justify-end gap-1"><div className="rounded-t-md bg-primary/60" style={{ height: `${value}%` }} title={`${months[index]} sample value`} /><span className="text-center text-[10px] text-muted-foreground">{months[index]}</span></div>)}</div>
+      </Card>
+      <Card className={`${panel} space-y-4`}>
+        <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Monthly target</h2><p className="mt-1 text-xs text-muted-foreground">Sample target · TODO(api)</p></div><span className="text-2xl font-semibold tabular-nums">{progress}%</span></div>
+        <div role="progressbar" aria-label="Monthly target progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="flex h-3 gap-1 overflow-hidden rounded-full bg-muted">{Array.from({ length: 10 }, (_, index) => <span key={index} className={index < 7 ? "flex-1 rounded-sm bg-primary" : "flex-1 rounded-sm bg-muted-foreground/15"} />)}</div>
+        <p className="text-sm font-medium tabular-nums">{formatInr(left)} left of {formatInr(target)}</p>
+        <p className="text-sm font-medium text-destructive">Behind pace · sample projection</p>
+        <p className="text-xs text-muted-foreground">Workspace plan price references: {pricing.map((item) => item.label).join(" · ")}</p>
+      </Card>
     </section>
 
-    <section className={panel}>
-      <div className="flex items-center gap-2">
-        <Trophy size={19} className="text-primary" />
-        <h2 className={heading}>Rep Leaderboard</h2>
-      </div>
-      <p className={sub}>
-        Team performance ranked by revenue
-      </p>
-
-      <div className="mt-4 space-y-3">
-        {[...reps]
-          .sort((a, b) => b.revenue - a.revenue)
-          .map((rep, index) => (
-            <div
-              key={rep.name}
-              className="flex items-center gap-3 border-b border-border pb-3 text-sm"
-            >
-              <span className="text-primary">
-                {index + 1}
-              </span>
-
-              <div className="flex-1">
-                <p className="font-medium">{rep.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {rep.calls} calls · {rep.demos} demos ·{" "}
-                  {rep.deals} deals
-                </p>
-              </div>
-
-              <span className="font-semibold">
-                {money(rep.revenue)}
-              </span>
-            </div>
-          ))}
-      </div>
+    <section className="grid gap-4 lg:grid-cols-2">
+      <Card className={`${panel} space-y-3`}><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Next up</h2><Button asChild size="sm" variant="outline"><Link to="today">View today</Link></Button></div><p className="text-xs text-muted-foreground">Callbacks scheduled for today</p>{upcoming.slice(0, 3).map((account) => <CallbackCard key={account.account_id} account={account} overdue={false} />)}{!upcoming.length && <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">{dueToday.total === 0 ? "Nothing scheduled for today." : "Loading today’s callbacks…"}</p>}</Card>
+      {workspace === "campus" && <Card className={`${panel} space-y-3`}><div><h2 className="text-lg font-semibold">Leads by State</h2><p className="text-xs text-muted-foreground">Sample distribution · TODO(api)</p></div><div className="space-y-3">{stateBars.map(([name, count]) => <div key={name} className="grid grid-cols-[8rem_1fr_2rem] items-center gap-3 text-xs"><span className="truncate">{name}</span><div className="h-2 rounded-full bg-muted"><div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.max(8, count * 8)}%` }} /></div><span className="text-right tabular-nums">{count}</span></div>)}{!stateBars.length && <p className="text-sm text-muted-foreground">State distribution is unavailable.</p>}</div></Card>}
     </section>
-  </div>
-</div>
-
-      <section className={`mt-5 ${panel}`}>
-        <div className="flex items-center gap-2">
-          <AlertCircle
-            size={20}
-            className="text-primary"
-          />
-          <div>
-            <h2 className={heading}>
-              Urgent Callback Alerts
-            </h2>
-            <p className={sub}>
-              Follow-ups that need your attention
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {alerts.map((alert) => (
-            <div
-              key={alert.title}
-              className="rounded-xl bg-muted p-4"
-            >
-              <div className="flex justify-between text-sm font-medium">
-                {alert.title}
-                <span>{alert.count}</span>
-              </div>
-              <p className={sub}>{alert.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-5 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <div className="flex items-center gap-3">
-            <PhoneCall
-              size={22}
-              className="text-primary"
-            />
-            <div>
-              <h2 className={heading}>
-                Daily Rep Call &amp; Activity Tracker
-              </h2>
-              <p className={sub}>
-                Monitor calls, connected conversations and demos
-              </p>
-            </div>
-          </div>
-
-          <div
-            className="flex rounded-xl bg-muted p-1"
-            aria-label="Call period"
-          >
-            {(
-              ["Today", "Yesterday", "Last 7 Days"] as const
-            ).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={period === option}
-                onClick={() => setPeriod(option)}
-                className={`rounded-lg px-3 py-2 text-xs font-medium transition ${
-                  period === option
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-background"
-                }`}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4 border-y border-border p-5 md:grid-cols-4">
-          {callKpis.map((item) => (
-            <div key={item.title}>
-              <p className="text-2xl font-bold text-primary">
-                {item.value}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {item.title}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[650px] text-left text-sm">
-            <thead className="bg-muted text-xs uppercase text-muted-foreground">
-              <tr>
-                {[
-                  "Sales Rep",
-                  "Calls Logged",
-                  "Connected",
-                  "DNP / Busy",
-                  "Demos",
-                  "Connect %",
-                ].map((label) => (
-                  <th
-                    key={label}
-                    className="px-5 py-3 font-medium"
-                  >
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-
-            <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row.rep}
-                  className="border-b border-border"
-                >
-                  <td className="px-5 py-3 font-medium">
-                    {row.rep}
-                  </td>
-                  <td className="px-5 py-3">
-                    {row.calls}
-                  </td>
-                  <td className="px-5 py-3">
-                    {row.connected}
-                  </td>
-                  <td className="px-5 py-3">
-                    {row.busy}
-                  </td>
-                  <td className="px-5 py-3">
-                    {row.demos}
-                  </td>
-                  <td className="px-5 py-3">
-                    {row.calls
-                      ? `${Math.round(
-                          (row.connected / row.calls) * 100,
-                        )}%`
-                      : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="border-t border-border p-5">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <CalendarDays
-              size={16}
-              className="text-primary"
-            />
-            Timestamped Call History
-          </h3>
-
-          {logs.length ? (
-            <div className="mt-3 space-y-3">
-              {logs.map((log) => (
-                <div
-                  key={log.id}
-                  className="rounded-xl border border-border p-3 text-sm"
-                >
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <span>
-                      {log.time} ·{" "}
-                      <strong>{log.rep}</strong> called{" "}
-                      {log.company}
-                    </span>
-                    <span className="rounded-full bg-muted px-2 text-xs">
-                      {log.status}
-                    </span>
-                  </div>
-                  <p className={sub}>{log.note}</p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <Empty text="No call history available" />
-          )}
-        </div>
-      </section>
-    </div>
-  );
+    <p className="sr-only">Data uses {STAGES.length} workspace stages and {pricing.length} workspace pricing plans. {summary?.activeLeadsCount ?? "Loading"} active leads.</p>
+  </div>;
 }

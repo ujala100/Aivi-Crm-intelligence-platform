@@ -9,6 +9,9 @@ import { Sidebar } from "./Sidebar";
 import { RolePreview } from "./RolePreview";
 import { TopBar } from "./TopBar";
 import { CurrentWorkspaceContext } from "./useCurrentWorkspace";
+import { CommandSearchDialog } from "./CommandSearchDialog";
+import { AddCollegeDialog } from "./AddCollegeDialog";
+import { GlassRibbon } from "./GlassRibbon";
 
 /** Checks the workspace in the URL, then draws the sidebar and top bar around the page. */
 export function AppShell() {
@@ -17,7 +20,10 @@ export function AppShell() {
   const navigate = useNavigate();
   const { user, signOut } = useSignedInSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [addAccountOpen, setAddAccountOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const signingOutRef = useRef(false);
 
   const pageId = pathname.split("/")[2] || DEFAULT_PAGE;
   const page = NAV_ITEMS.find((item) => item.id === pageId);
@@ -32,7 +38,11 @@ export function AppShell() {
 
   const handleSignOut = () => {
     // Leave the page too, so the next user doesn't land on this user's screen.
-    void signOut().then(() => navigate("/", { replace: true }));
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    void signOut()
+      .then(() => navigate("/", { replace: true }))
+      .catch(() => { signingOutRef.current = false; });
   };
 
   const fallbackWorkspace = getAllowedWorkspaces(user)[0];
@@ -64,8 +74,9 @@ export function AppShell() {
       >
         Skip to content
       </a>
-      <div className="flex min-h-dvh bg-sidebar">
-        <aside className="sticky top-0 hidden h-dvh w-sidebar shrink-0 lg:block">
+      <div className="workspace-scene app-ambient-bg flex min-h-dvh" data-login="false">
+        <div className="crm-ribbon" aria-hidden="true"><GlassRibbon ambient /></div>
+        <aside className="crm-sidebar sticky top-0 hidden h-dvh shrink-0 lg:block">
           <Sidebar {...sidebarProps} />
         </aside>
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -83,16 +94,18 @@ export function AppShell() {
             <Sidebar {...sidebarProps} onNavigate={() => setMenuOpen(false)} />
           </SheetContent>
         </Sheet>
-        <div className="flex min-w-0 flex-1 flex-col bg-background bg-page-glow shadow-sm lg:rounded-l-2xl lg:border-l">
+        <div className="flex min-w-0 flex-1 flex-col">
           <TopBar
             workspace={workspace}
             title={title}
             primaryAction={page?.primaryAction ?? "add_account"}
             menuButtonRef={menuButtonRef}
             onOpenMenu={() => setMenuOpen(true)}
+            onAddAccount={() => setAddAccountOpen(true)}
+            onOpenCommand={() => setCommandOpen(true)}
           />
           {/* The key remounts the page on a workspace switch, so no state or data carries over. */}
-          <main key={workspace} id="main" tabIndex={-1} className="flex-1 p-4 outline-none lg:p-7">
+          <main key={workspace} id="main" tabIndex={-1} className="flex-1 overflow-y-auto p-4 outline-none lg:p-7">
             {canSeePage ? (
               <RolePreview key={pathname} workspace={workspace}><Outlet /></RolePreview>
             ) : (
@@ -100,6 +113,8 @@ export function AppShell() {
             )}
           </main>
         </div>
+        <CommandSearchDialog open={commandOpen} onOpenChange={setCommandOpen} workspace={workspace} />
+        <AddCollegeDialog open={addAccountOpen} onOpenChange={setAddAccountOpen} workspace={workspace} />
       </div>
     </CurrentWorkspaceContext>
   );
