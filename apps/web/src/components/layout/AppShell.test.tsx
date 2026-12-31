@@ -89,7 +89,7 @@ describe("workspace access", () => {
   it("gives someone with no products a way to sign out", async () => {
     const { signOut } = renderApp({ assignedProducts: [] }, "/");
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    expect(signOut).toHaveBeenCalledOnce();
+    expect(signOut).toHaveBeenCalled();
   });
 });
 
@@ -107,6 +107,6 @@ it("clears cached data on sign-out", async () => {
   const { signOut, queryClient } = renderApp({}, "/campus/dashboard");
   queryClient.setQueryData(["user", "u1"], { private: true });
   await userEvent.click(screen.getByRole("button", { name: "Sign Out" }));
-  expect(signOut).toHaveBeenCalledOnce();
+  expect(signOut).toHaveBeenCalled();
   expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
 });

@@ -23,6 +23,7 @@ export function AppShell() {
   const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const signingOutRef = useRef(false);
 
   const pageId = pathname.split("/")[2] || DEFAULT_PAGE;
   const page = NAV_ITEMS.find((item) => item.id === pageId);
@@ -37,7 +38,11 @@ export function AppShell() {
 
   const handleSignOut = () => {
     // Leave the page too, so the next user doesn't land on this user's screen.
-    void signOut().then(() => navigate("/", { replace: true }));
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    void signOut()
+      .then(() => navigate("/", { replace: true }))
+      .catch(() => { signingOutRef.current = false; });
   };
 
   const fallbackWorkspace = getAllowedWorkspaces(user)[0];
