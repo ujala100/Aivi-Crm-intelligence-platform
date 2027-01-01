@@ -1,5 +1,6 @@
 import type { Account } from "../pipeline/types";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import {
   Dialog,
   DialogContent,
@@ -44,12 +45,25 @@ export function QuickPitchModal({
       } I'd love to discuss how we can help strengthen your website security.`;
 
   const copyPitch = async () => {
-    try {
-      await navigator.clipboard.writeText(pitch);
-    } catch {
-      window.alert("Could not copy the pitch. Please copy it manually.");
+  try {
+    await navigator.clipboard.writeText(pitch);
+  } catch {
+    const textArea = document.createElement("textarea");
+    textArea.value = pitch;
+    document.body.appendChild(textArea);
+    textArea.select();
+
+    const copied = document.execCommand("copy");
+    textArea.remove();
+
+    if (!copied) {
+      toast.error("Could not copy pitch.");
+      return;
     }
-  };
+  }
+
+  toast.success("Pitch copied to clipboard!");
+};
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

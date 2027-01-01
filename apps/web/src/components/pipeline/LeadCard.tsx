@@ -157,6 +157,7 @@ export function LeadCard({ account, repName, canArchive, now, onStageChange }: L
           account={account}
         />
         <ContactsModal
+        accountId={account.account_id}
           open={isContactsOpen}
           onOpenChange={setIsContactsOpen}
           accountName={account.name}

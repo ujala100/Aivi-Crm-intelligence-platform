@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PencilIcon, Trash2Icon, PlusIcon } from "lucide-react";
+import { useApiClient, ApiError } from "@/lib/apiClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -7,124 +8,206 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
-  DialogTitle,
+  DialogTitle
 } from "@/components/ui/dialog";
 
 interface Contact {
-  id: string;
   name: string;
-  role: string;
-  phone: string;
-  email: string;
-  linkedin: string;
-  isPrimary: boolean;
+  role?: string;
+  phone?: string;
+  email?: string;
+  linkedin_url?: string;
+  is_primary?: boolean;
+}
+
+interface AccountResponse {
+  account: {
+    version: number;
+    contacts_json: Contact[];
+  };
 }
 
 interface ContactsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  accountId: string;
   accountName: string;
   primaryContactName?: string | null;
   primaryPhone?: string | null;
 }
 
 const emptyContact: Contact = {
-  id: "",
   name: "",
   role: "",
   phone: "",
   email: "",
-  linkedin: "",
-  isPrimary: false,
+  linkedin_url: "",
+  is_primary: false
 };
 
 export function ContactsModal({
   open,
   onOpenChange,
-  accountName,
-  primaryContactName,
-  primaryPhone,
+  accountId,
+  accountName
 }: ContactsModalProps) {
-  const [contacts, setContacts] = useState<Contact[]>(() =>
-    primaryContactName
-      ? [{
-          ...emptyContact,
-          id: "primary",
-          name: primaryContactName,
-          phone: primaryPhone ?? "",
-          isPrimary: true,
-        }]
-      : []
-  );
+  const api = useApiClient();
 
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [version, setVersion] = useState<number | null>(null);
   const [form, setForm] = useState<Contact>(emptyContact);
+  const [editIndex, setEditIndex] = useState<number | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const path = `/accounts/${encodeURIComponent(accountId)}`;
+
+  async function loadContacts() {
+    const result = await api.get<AccountResponse>(path);
+    const account = result.data.account;
+
+    setContacts(account.contacts_json ?? []);
+    setVersion(account.version);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+
+    setContacts([]);
+    setVersion(null);
+    setShowForm(false);
+    setForm(emptyContact);
+    setEditIndex(null);
+    setError("");
+    setLoading(true);
+
+    api.get<AccountResponse>(path)
+      .then((result) => {
+        setContacts(result.data.account.contacts_json ?? []);
+        setVersion(result.data.account.version);
+      })
+      .catch((err) => {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load contacts."
+        );
+      })
+      .finally(() => setLoading(false));
+  }, [open, path, api]);
 
   function handleAdd() {
     setForm(emptyContact);
+    setEditIndex(null);
+    setError("");
     setShowForm(true);
   }
 
-  function handleEdit(contact: Contact) {
-    setForm(contact);
+  function handleEdit(contact: Contact, index: number) {
+    setForm({ ...emptyContact, ...contact });
+    setEditIndex(index);
+    setError("");
     setShowForm(true);
   }
 
-  function handleSave(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function updateContacts(updated: Contact[]) {
+    if (version === null) {
+      setError("Account version is missing.");
+      return false;
+    }
 
-    if (!form.name.trim()) return;
+    setSaving(true);
+    setError("");
 
-    const contact = {
-      ...form,
-      id: form.id || crypto.randomUUID(),
-      name: form.name.trim(),
-    };
+    try {
+      await api.patch(path, {
+        version,
+        contacts_json: updated
+      });
 
-    setContacts((previous) => {
-      const updated = contact.isPrimary
-        ? previous.map((item) => ({ ...item, isPrimary: false }))
-        : previous;
+      await loadContacts();
+      return true;
+    } catch (err) {
+      if (err instanceof ApiError && err.isConflict) {
+        try {
+          await loadContacts();
+          setError(
+            "Account changed. Contacts were refreshed. Please try again."
+          );
+        } catch {
+          setError("Could not refresh contacts.");
+        }
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to update contacts."
+        );
+      }
 
-      const exists = updated.some((item) => item.id === contact.id);
-
-      return exists
-        ? updated.map((item) =>
-            item.id === contact.id ? contact : item
-          )
-        : [...updated, contact];
-    });
-
-    setForm(emptyContact);
-    setShowForm(false);
-  }
-
-  function handleDelete(id: string) {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this contact?"
-    );
-
-    if (confirmed) {
-      setContacts((previous) =>
-        previous.filter((contact) => contact.id !== id)
-      );
+      return false;
+    } finally {
+      setSaving(false);
     }
   }
 
-  function handleClose() {
-    setShowForm(false);
-    setForm(emptyContact);
-    onOpenChange(false);
+  async function handleSave(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    if (!form.name.trim() || saving) return;
+
+    const optional = (value?: string) =>
+      value?.trim() || undefined;
+
+    const contact: Contact = {
+      name: form.name.trim(),
+      role: optional(form.role),
+      phone: optional(form.phone),
+      email: optional(form.email),
+      linkedin_url: optional(form.linkedin_url),
+      is_primary: form.is_primary ?? false
+    };
+
+    let updated = [...contacts];
+
+    if (contact.is_primary) {
+      updated = updated.map((item) => ({
+        ...item,
+        is_primary: false
+      }));
+    }
+
+    if (editIndex !== null) {
+      updated[editIndex] = contact;
+    } else {
+      updated.push(contact);
+    }
+
+    const saved = await updateContacts(updated);
+
+    if (saved) {
+      setForm(emptyContact);
+      setEditIndex(null);
+      setShowForm(false);
+    }
+  }
+
+  async function handleDelete(index: number) {
+    if (saving) return;
+
+    if (!window.confirm("Delete this contact?")) return;
+
+    await updateContacts(
+      contacts.filter((_, i) => i !== index)
+    );
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        if (!value) handleClose();
-        else onOpenChange(true);
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Contacts</DialogTitle>
@@ -133,208 +216,163 @@ export function ContactsModal({
           </DialogDescription>
         </DialogHeader>
 
-        {!showForm ? (
+        {error && (
+          <p className="text-sm text-red-500" role="alert">
+            {error}
+          </p>
+        )}
+
+        {loading ? (
+          <p>Loading contacts...</p>
+        ) : !showForm ? (
           <div className="space-y-4">
-            {contacts.length === 0 ? (
-              <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+            {contacts.length === 0 && (
+              <p className="text-sm text-muted-foreground">
                 No contacts available.
-              </div>
-            ) : (
-              contacts.map((contact) => (
-                <div
-                  key={contact.id}
-                  className="space-y-3 rounded-xl border p-4"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-purple-100 font-semibold text-purple-700">
-                      {contact.name
-                        .split(" ")
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((word) => word[0])
-                        .join("")
-                        .toUpperCase()}
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold">{contact.name}</p>
-
-                        {contact.isPrimary && (
-                          <span className="rounded-full bg-purple-100 px-2 py-1 text-xs text-purple-700">
-                            Primary
-                          </span>
-                        )}
-                      </div>
-
-                      {contact.role && (
-                        <p className="text-sm text-muted-foreground">
-                          {contact.role}
-                        </p>
-                      )}
-
-                      {contact.phone && (
-                        <p className="text-sm">{contact.phone}</p>
-                      )}
-
-                      {contact.email && (
-                        <p className="break-all text-sm">{contact.email}</p>
-                      )}
-
-                      {contact.linkedin && (
-                        <a
-                          href={contact.linkedin}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="break-all text-sm text-purple-700 underline"
-                        >
-                          LinkedIn Profile
-                        </a>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end gap-2 border-t pt-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleEdit(contact)}
-                    >
-                      <PencilIcon className="size-3.5" />
-                      Edit
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDelete(contact.id)}
-                    >
-                      <Trash2Icon className="size-3.5" />
-                      Delete
-                    </Button>
-                  </div>
-                </div>
-              ))
+              </p>
             )}
 
+            {contacts.map((contact, index) => (
+              <div
+                key={index}
+                className="rounded-lg border p-4 space-y-2"
+              >
+                <p className="font-semibold">
+                  {contact.name}
+                  {contact.is_primary && " (Primary)"}
+                </p>
+
+                {contact.role && <p>{contact.role}</p>}
+                {contact.phone && <p>{contact.phone}</p>}
+                {contact.email && <p>{contact.email}</p>}
+
+                {contact.linkedin_url && (
+                  <a
+                    href={contact.linkedin_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-purple-700 underline"
+                  >
+                    LinkedIn Profile
+                  </a>
+                )}
+
+                <div className="flex justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => handleEdit(contact, index)}
+                  >
+                    <PencilIcon className="size-4" />
+                    Edit
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => void handleDelete(index)}
+                  >
+                    <Trash2Icon className="size-4" />
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            ))}
+
             <Button
-              type="button"
               variant="outline"
-              className="w-full border-dashed text-purple-700"
+              className="w-full"
               onClick={handleAdd}
             >
               <PlusIcon className="size-4" />
               Add Contact
             </Button>
 
-            <div className="flex justify-end border-t pt-4">
-              <Button variant="outline" onClick={handleClose}>
-                Close
-              </Button>
-            </div>
+            <Button
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              Close
+            </Button>
           </div>
         ) : (
           <form onSubmit={handleSave} className="space-y-4">
             <h3 className="font-semibold">
-              {form.id ? "Edit Contact" : "Add Contact"}
+              {editIndex !== null ? "Edit Contact" : "Add Contact"}
             </h3>
 
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">
-                Contact Name *
-              </label>
-              <Input
-                placeholder="Enter contact name"
-                value={form.name}
-                required
-                onChange={(event) =>
-                  setForm({ ...form, name: event.target.value })
-                }
-              />
-            </div>
+            <Input
+              placeholder="Contact Name"
+              required
+              value={form.name}
+              onChange={(e) =>
+                setForm({ ...form, name: e.target.value })
+              }
+            />
 
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">
-                Contact Role / Designation
-              </label>
-              <Input
-                placeholder="e.g. Placement Officer"
-                value={form.role}
-                onChange={(event) =>
-                  setForm({ ...form, role: event.target.value })
-                }
-              />
-            </div>
+            <Input
+              placeholder="Role / Designation"
+              value={form.role ?? ""}
+              onChange={(e) =>
+                setForm({ ...form, role: e.target.value })
+              }
+            />
 
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">
-                Phone Number
-              </label>
-              <Input
-                type="tel"
-                placeholder="+91"
-                value={form.phone}
-                onChange={(event) =>
-                  setForm({ ...form, phone: event.target.value })
-                }
-              />
-            </div>
+            <Input
+              type="tel"
+              placeholder="Phone Number"
+              value={form.phone ?? ""}
+              onChange={(e) =>
+                setForm({ ...form, phone: e.target.value })
+              }
+            />
 
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">
-                Email Address
-              </label>
-              <Input
-                type="email"
-                placeholder="name@example.com"
-                value={form.email}
-                onChange={(event) =>
-                  setForm({ ...form, email: event.target.value })
-                }
-              />
-            </div>
+            <Input
+              type="email"
+              placeholder="Email Address"
+              value={form.email ?? ""}
+              onChange={(e) =>
+                setForm({ ...form, email: e.target.value })
+              }
+            />
 
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium">
-                LinkedIn URL
-              </label>
-              <Input
-                type="url"
-                placeholder="https://linkedin.com/in/..."
-                value={form.linkedin}
-                onChange={(event) =>
-                  setForm({ ...form, linkedin: event.target.value })
-                }
-              />
-            </div>
+            <Input
+              type="url"
+              placeholder="LinkedIn URL"
+              value={form.linkedin_url ?? ""}
+              onChange={(e) =>
+                setForm({ ...form, linkedin_url: e.target.value })
+              }
+            />
 
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <label className="flex items-center gap-2">
               <input
                 type="checkbox"
-                checked={form.isPrimary}
-                onChange={(event) =>
+                checked={form.is_primary ?? false}
+                onChange={(e) =>
                   setForm({
                     ...form,
-                    isPrimary: event.target.checked,
+                    is_primary: e.target.checked
                   })
                 }
               />
-              Set as primary contact
+              Primary Contact
             </label>
 
-            <div className="flex justify-end gap-2 border-t pt-4">
+            <div className="flex justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
+                disabled={saving}
                 onClick={() => setShowForm(false)}
               >
                 Cancel
               </Button>
 
-              <Button type="submit">
-                Save Contact
+              <Button type="submit" disabled={saving}>
+                {saving ? "Saving..." : "Save Contact"}
               </Button>
             </div>
           </form>
