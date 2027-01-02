@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { STAGES } from "@aivi/shared";
 import { useDashboardAnalytics } from "@/lib/useDashboardAnalytics";
+import "./DashboardPage.css";
 
 const currency = (value: number | undefined) =>
   new Intl.NumberFormat("en-IN", {
@@ -29,6 +30,7 @@ const number = (value: number | undefined) =>
 
 const percentage = (value: number | undefined) =>
   `${Math.round((value ?? 0) * 100)}%`;
+
 
 function MetricCard({
   label,
@@ -44,27 +46,30 @@ function MetricCard({
   accent?: "blue" | "violet" | "cyan" | "rose";
 }) {
   const accents = {
-    blue: "from-blue-500/15 to-indigo-500/5 text-blue-600 ring-blue-500/10",
-    violet: "from-violet-500/15 to-fuchsia-500/5 text-violet-600 ring-violet-500/10",
-    cyan: "from-cyan-500/15 to-sky-500/5 text-cyan-600 ring-cyan-500/10",
-    rose: "from-rose-500/15 to-orange-500/5 text-rose-600 ring-rose-500/10",
+    blue: "from-blue-500/20 to-indigo-500/10 text-blue-600 ring-blue-500/15",
+    violet: "from-violet-500/20 to-fuchsia-500/10 text-violet-600 ring-violet-500/15",
+    cyan: "from-cyan-500/20 to-teal-500/10 text-cyan-600 ring-cyan-500/15",
+    rose: "from-rose-500/20 to-pink-500/10 text-rose-600 ring-rose-500/15",
   };
 
   return (
-    <article className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/75 p-5 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-900/5">
-      <div className="flex items-start justify-between gap-3">
+    <article
+      data-accent={accent}
+      className="dashboard-metric-card group relative overflow-hidden rounded-2xl border p-5 shadow-sm backdrop-blur-xl"
+    >
+      <div className="relative z-10 flex items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-slate-500">{label}</p>
-          <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-900">
+          <p className="text-sm font-medium text-slate-600">{label}</p>
+          <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-950">
             {value}
           </p>
-          <p className="mt-2 text-xs text-slate-500">{caption}</p>
+          <p className="mt-2 text-xs text-slate-600">{caption}</p>
         </div>
-        <span className={`rounded-xl bg-gradient-to-br p-3 ring-1 ${accents[accent]}`}>
+
+        <span className={`dashboard-metric-icon rounded-xl bg-gradient-to-br p-3 ring-1 ${accents[accent]}`}>
           <Icon className="h-5 w-5" />
         </span>
       </div>
-      <div className="pointer-events-none absolute -bottom-10 -right-8 h-24 w-24 rounded-full bg-blue-400/5 blur-2xl transition-all duration-500 group-hover:bg-blue-400/15" />
     </article>
   );
 }
@@ -195,7 +200,7 @@ export function DashboardPage() {
       <div className="pointer-events-none absolute -right-28 -top-32 h-80 w-80 rounded-full bg-indigo-300/20 blur-3xl" />
       <div className="pointer-events-none absolute -left-24 top-72 h-72 w-72 rounded-full bg-sky-300/15 blur-3xl" />
 
-      <section className="relative overflow-hidden rounded-3xl border border-white/80 bg-gradient-to-br from-white/95 via-white/80 to-blue-50/80 p-6 shadow-sm shadow-slate-900/5 backdrop-blur-2xl md:p-8">
+      <section className="relative overflow-hidden rounded-3xl border border-blue-200/60 bg-gradient-to-br from-blue-100/75 via-white/55 to-violet-100/65 p-6 shadow-lg shadow-blue-200/20 backdrop-blur-2xl md:p-8">
         <div className="absolute -right-8 -top-16 h-56 w-56 rounded-full border-[30px] border-blue-100/50" />
         <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
@@ -257,7 +262,7 @@ export function DashboardPage() {
       </section>
 
       <section className="relative grid gap-6 xl:grid-cols-[1.45fr_1fr]">
-        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+        <div className="dashboard-panel dashboard-panel--blue p-5 md:p-6">
           <SectionHeading
             eyebrow="Pipeline movement"
             title="Open leads by stage"
@@ -300,7 +305,7 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+        <div className="dashboard-panel dashboard-panel--violet p-5 md:p-6">
           <SectionHeading
             eyebrow="Conversion quality"
             title="Pipeline health"
@@ -349,7 +354,7 @@ export function DashboardPage() {
       </section>
 
       <section className="relative grid gap-6 xl:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+        <div className="dashboard-panel dashboard-panel--cyan p-5 md:p-6">
           <SectionHeading
             eyebrow="Revenue trends"
             title="Monthly signed & pilot value"
@@ -361,7 +366,7 @@ export function DashboardPage() {
             detail="The current analytics summary provides totals, not month-by-month values. This chart will use the historical API once that endpoint is available."
           />
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+        <div className="dashboard-panel dashboard-panel--violet p-5 md:p-6">
           <SectionHeading
             eyebrow="Execution"
             title="Team activity"
@@ -376,7 +381,7 @@ export function DashboardPage() {
       </section>
 
       <section className="relative grid gap-6 xl:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+  <div className="dashboard-panel dashboard-panel--blue p-5 md:p-6">
           <SectionHeading
             eyebrow="Latest engagement"
             title="Recent calls"
@@ -388,7 +393,7 @@ export function DashboardPage() {
             detail="Connect the workspace call-activity feed to show recent conversations, outcomes and follow-up actions here."
           />
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+        <div className="dashboard-panel dashboard-panel--rose p-5 md:p-6">
           <SectionHeading
             eyebrow="Upcoming work"
             title="Callbacks & next up"
