@@ -4,6 +4,15 @@ import type { StageCode, StageKey, Workspace } from "@aivi/shared";
  * One row of `GET /accounts`, as JSON. PostgreSQL BIGINT and NUMERIC columns arrive
  * as strings, so convert `deal_value_inr` before doing maths with it.
  */
+export interface AccountContact {
+  name: string;
+  role?: string;
+  phone?: string;
+  email?: string;
+  linkedin_url?: string;
+  is_primary?: boolean;
+}
+
 export interface Account {
   account_id: string;
   workspace: Workspace;
@@ -18,6 +27,7 @@ export interface Account {
   primary_contact_role: string | null;
   primary_email: string | null;
   primary_phone: string | null;
+  contacts_json?: AccountContact[] | null;
   phone_normalized: string | null;
   linkedin_url: string | null;
   website_url: string | null;

@@ -537,18 +537,19 @@ accountsRouter.get("/", async (req, res, next) => {
       ),
       getPool().query(
         `SELECT account_id, workspace, name, stage, stage_key, assigned_rep_uid,
-                claimed_at, last_activity_at, next_callback_at,
-                primary_contact_name, primary_contact_role, primary_email,
-                primary_phone, phone_normalized, linkedin_url, website_url,
-                website_domain, state_region, city, pricing_slab, deal_value_inr,
-                channel_partner, tech_stack, security_score, missing_headers_count,
-                disqualified_reason, reopen_after_date, demo_scheduled_at, demo_link,
-                mou_sent_at, mou_doc_url, mou_signed_at, pilot_started_at,
-                closed_won_at, version, created_at, updated_at
-         FROM crm_accounts
-         WHERE ${whereSql}
-         ORDER BY ${orderBy}
-         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+       claimed_at, last_activity_at, next_callback_at,
+       primary_contact_name, primary_contact_role, primary_email,
+       primary_phone, phone_normalized, linkedin_url, website_url,
+       website_domain, state_region, city, pricing_slab, deal_value_inr,
+       channel_partner, tech_stack, security_score, missing_headers_count,
+       contacts_json,
+       disqualified_reason, reopen_after_date, demo_scheduled_at, demo_link,
+       mou_sent_at, mou_doc_url, mou_signed_at, pilot_started_at,
+       closed_won_at, version, created_at, updated_at
+FROM crm_accounts
+WHERE ${whereSql}
+ORDER BY ${orderBy}
+LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
         [...params, query.limit, offset]
       )
     ]);

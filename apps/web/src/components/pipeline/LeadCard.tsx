@@ -10,6 +10,15 @@ import { BOARD_STAGES, isOverdue } from "./filters";
 import { formatDate, formatInr, formatPhone, formatPlan } from "./format";
 import { DialButton } from "./DialButton";
 import type { Account } from "./types";
+import { useState } from "react";
+import { ContactsModal } from "@/components/modals/ContactsModal";
+import { LogCallModal } from "@/components/modals/LogCallModal";
+import { QuickPitchModal } from "@/components/modals/QuickPitchModal";
+import { useQuery } from "@tanstack/react-query";
+import { useApiClient } from "@/lib/apiClient";
+import { useSignedInSession } from "@/lib/session";
+import { queryKeys } from "@/lib/queryKeys";
+import { isSampleMode } from "./dataMode";
 
 export const stageSelectId = (accountId: string) => `stage-select-${accountId}`;
 
@@ -33,10 +42,52 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function LeadCard({ account, repName, canArchive, now, saving = false, sampleData = false, onStageChange }: LeadCardProps) {
+interface CallRow {
+  id: string;
+  outcome?: string;
+  notes?: string | null;
+  contact_name?: string | null;
+  created_at?: string;
+  duration_sec?: number;
+}
+
+export function LeadCard({ account, repName, canArchive, now, saving = false, onStageChange }: LeadCardProps) {
+  const [contactsOpen, setContactsOpen] = useState(false);
+  const [logCallOpen, setLogCallOpen] = useState(false);
+  const [quickPitchOpen, setQuickPitchOpen] = useState(false);
   const { workspace, name, next_callback_at: callbackAt } = account;
+    const api = useApiClient();
+  const { user } = useSignedInSession();
+  const sample = isSampleMode();
+
+  const callQuery = useQuery({
+    queryKey: queryKeys.account(user.uid, workspace, account.account_id),
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<{
+          account: Account;
+          recentCalls: CallRow[];
+        }>(`/accounts/${account.account_id}`, {
+          query: { workspace },
+          signal,
+        })
+      ).data,
+    enabled: !sample,
+  });
+
+  const latestCall = callQuery.data?.recentCalls?.[0];
+  const primaryContact =
+  account.contacts_json?.find((contact) => contact.is_primary) ??
+  account.contacts_json?.[0];
+
+const displayContactName =
+  primaryContact?.name ?? account.primary_contact_name;
+
+const displayContactPhone =
+  primaryContact?.phone ?? account.primary_phone;
   const location = [account.city, account.state_region].filter(Boolean).join(", ");
   const overdue = isOverdue(account, now);
+  
   const readOnlyValue = "block rounded-md bg-muted px-3 py-1.5";
 
   return (
@@ -71,10 +122,17 @@ export function LeadCard({ account, repName, canArchive, now, saving = false, sa
           <span className="text-sm font-semibold tabular-nums text-foreground">{formatInr(Number(account.deal_value_inr))}</span>
           <span className="max-w-28 truncate text-muted-foreground">{repName}</span>
         </div>
-        <div className="rounded-lg border border-primary/15 bg-primary/5 p-2.5 text-primary">
-          <p className="font-semibold">{sampleData ? "TODO(api) · Sample note unavailable" : "TODO(api) · Call note unavailable"}</p>
-          <p className="mt-1 text-muted-foreground">Latest call note is not available on this account record.</p>
-        </div>
+        <div className="rounded-lg border border-primary/15 bg-primary/5 p-2.5">
+  <p className="font-semibold text-primary">
+    {latestCall
+      ? `Last call · ${latestCall.outcome ?? "Recorded"}`
+      : "No recent call"}
+  </p>
+
+  <p className="mt-1 text-muted-foreground">
+    {latestCall?.notes || "No call notes recorded."}
+  </p>
+</div>
         <dl className="space-y-2 border-t pt-3">
           <Field label="Stage">
             <Select
@@ -107,23 +165,47 @@ export function LeadCard({ account, repName, canArchive, now, saving = false, sa
           </Field>
         </dl>
         <div className="border-t pt-3">
-          <p className="font-semibold">{account.primary_contact_name ?? "No contact"}</p>
-          <div className="flex items-center justify-between gap-2"><p className="text-muted-foreground tabular-nums">{formatPhone(account.primary_phone)}</p><DialButton name={name} phone={account.primary_phone} /></div>
-        </div>
+  <p className="font-semibold">
+  {displayContactName ?? "No contact"}
+</p>
+
+<div className="flex items-center justify-between gap-2">
+  <p className="text-muted-foreground tabular-nums">
+    {formatPhone(displayContactPhone)}
+  </p>
+  <DialButton name={name} phone={displayContactPhone} />
+</div>
+</div>
         {/* TODO(Priyanshi, Ujala): connect these when the pop-ups and dialer are ready. */}
         <div className="grid grid-cols-2 gap-2 border-t pt-3">
-          {[WORKSPACE_LABELS[workspace].findContact, "Contacts", "Log Call", "Quick Pitch"].map((label) => (
-            <Button
-              key={label}
-              size="sm"
-              variant={label === "Log Call" ? "default" : "outline"}
-              disabled
-              title="Coming soon"
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
+  {[WORKSPACE_LABELS[workspace].findContact, "Contacts", "Log Call", "Quick Pitch"].map((label) => (
+    <Button
+      key={label}
+      size="sm"
+      variant={label === "Log Call" ? "default" : "outline"}
+      disabled={
+        label !== "Contacts" &&
+        label !== "Log Call" &&
+        label !== "Quick Pitch"
+      }
+      onClick={() => {
+        if (label === "Contacts") {
+          setContactsOpen(true);
+        }
+
+        if (label === "Log Call") {
+          setLogCallOpen(true);
+        }
+        if (label === "Quick Pitch") {
+          setQuickPitchOpen(true);
+        }
+      }}
+      title={label === "Contacts" || label === "Log Call" ? undefined : "Coming soon"}
+    >
+      {label}
+    </Button>
+  ))}
+</div>
         <div className="flex items-center justify-between gap-2 border-t pt-3">
           <p className={cn("tabular-nums", overdue && "font-medium text-destructive")}>
             <span className="sr-only">{overdue ? "Overdue callback: " : "Next callback: "}</span>
@@ -139,6 +221,25 @@ export function LeadCard({ account, repName, canArchive, now, saving = false, sa
           </Select>
         </div>
       </Card>
+     <ContactsModal
+  open={contactsOpen}
+  onOpenChange={setContactsOpen}
+  accountId={account.account_id}
+  accountName={account.name}
+  primaryContactName={account.primary_contact_name}
+  primaryPhone={account.primary_phone}
+  workspace={workspace}
+/>
+<LogCallModal
+  open={logCallOpen}
+  onOpenChange={setLogCallOpen}
+  account={account}
+/>
+<QuickPitchModal
+  open={quickPitchOpen}
+  onOpenChange={setQuickPitchOpen}
+  account={account}
+/>
     </li>
   );
 }

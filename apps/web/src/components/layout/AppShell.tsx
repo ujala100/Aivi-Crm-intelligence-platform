@@ -10,7 +10,7 @@ import { RolePreview } from "./RolePreview";
 import { TopBar } from "./TopBar";
 import { CurrentWorkspaceContext } from "./useCurrentWorkspace";
 import { CommandSearchDialog } from "./CommandSearchDialog";
-import { AddCollegeDialog } from "./AddCollegeDialog";
+import { AddLeadModal } from "@/components/modals/AddLeadModal";
 import { GlassRibbon } from "./GlassRibbon";
 
 /** Checks the workspace in the URL, then draws the sidebar and top bar around the page. */
@@ -114,7 +114,11 @@ export function AppShell() {
           </main>
         </div>
         <CommandSearchDialog open={commandOpen} onOpenChange={setCommandOpen} workspace={workspace} />
-        <AddCollegeDialog open={addAccountOpen} onOpenChange={setAddAccountOpen} workspace={workspace} />
+        <AddLeadModal
+  open={addAccountOpen}
+  onOpenChange={setAddAccountOpen}
+  workspace={workspace}
+/>
       </div>
     </CurrentWorkspaceContext>
   );
