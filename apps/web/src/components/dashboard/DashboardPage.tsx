@@ -1,183 +1,434 @@
-import { useMemo, useState } from "react";
-import { PRICING_SLABS, STAGES, type Workspace } from "@aivi/shared";
-import { ArrowUpRightIcon, CalendarDaysIcon } from "lucide-react";
-import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { WORKSPACE_LABELS } from "@/components/layout/workspaceLabels";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { useCurrentWorkspace } from "@/components/layout/useCurrentWorkspace";
-import { ApiError, useApiClient } from "@/lib/apiClient";
-import { queryKeys } from "@/lib/queryKeys";
-import { useSignedInSession } from "@/lib/session";
-import { formatDate, formatInr } from "@/components/pipeline/format";
-import { DialButton } from "@/components/pipeline/DialButton";
-import { isSampleMode } from "@/components/pipeline/dataMode";
-import { NO_LEAD_FILTERS } from "@/components/pipeline/leadFilters";
-import { useLeadsPage } from "@/components/pipeline/useLeadsPage";
-import { useSampleAccounts } from "@/components/pipeline/useSampleAccounts";
-import type { Account } from "@/components/pipeline/types";
+import type { ElementType } from "react";
+import {
+  Activity,
+  ArrowUpRight,
+  BarChart3,
+  CalendarClock,
+  CheckCircle2,
+  Clock3,
+  Layers3,
+  PhoneCall,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  TrendingUp,
+  Users,
+} from "lucide-react";
+import { STAGES } from "@aivi/shared";
+import { useDashboardAnalytics } from "@/lib/useDashboardAnalytics";
 
-interface AnalyticsSummary {
-  workspace: Workspace;
-  wins: number;
-  activeLeadsCount: number;
-  openPipelineInr: number;
-  committedRevenueInr: number;
-  wonRevenueInr: number;
-  poolToWinRate: number;
-  qualifiedWinRate: number;
-  countsByStage: Record<string, number>;
-  valueByStageInr: Record<string, number>;
+const currency = (value: number | undefined) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(value ?? 0);
+
+const number = (value: number | undefined) =>
+  new Intl.NumberFormat("en-IN").format(value ?? 0);
+
+const percentage = (value: number | undefined) =>
+  `${Math.round((value ?? 0) * 100)}%`;
+
+function MetricCard({
+  label,
+  value,
+  caption,
+  icon: Icon,
+  accent = "blue",
+}: {
+  label: string;
+  value: string;
+  caption: string;
+  icon: ElementType;
+  accent?: "blue" | "violet" | "cyan" | "rose";
+}) {
+  const accents = {
+    blue: "from-blue-500/15 to-indigo-500/5 text-blue-600 ring-blue-500/10",
+    violet: "from-violet-500/15 to-fuchsia-500/5 text-violet-600 ring-violet-500/10",
+    cyan: "from-cyan-500/15 to-sky-500/5 text-cyan-600 ring-cyan-500/10",
+    rose: "from-rose-500/15 to-orange-500/5 text-rose-600 ring-rose-500/10",
+  };
+
+  return (
+    <article className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white/75 p-5 shadow-sm backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-900/5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium text-slate-500">{label}</p>
+          <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-900">
+            {value}
+          </p>
+          <p className="mt-2 text-xs text-slate-500">{caption}</p>
+        </div>
+        <span className={`rounded-xl bg-gradient-to-br p-3 ring-1 ${accents[accent]}`}>
+          <Icon className="h-5 w-5" />
+        </span>
+      </div>
+      <div className="pointer-events-none absolute -bottom-10 -right-8 h-24 w-24 rounded-full bg-blue-400/5 blur-2xl transition-all duration-500 group-hover:bg-blue-400/15" />
+    </article>
+  );
 }
 
-type CallPeriod = "Today" | "Yesterday" | "Last 7 Days" | "Last 30 days";
-const callMetrics: Record<CallPeriod, [number, number, number, number]> = {
-  Today: [60, 44, 9, 7],
-  Yesterday: [38, 27, 5, 4],
-  "Last 7 Days": [222, 155, 31, 28],
-  "Last 30 days": [684, 472, 96, 84]
-};
-const monthlyBars = [42, 55, 49, 68, 77, 91];
-const months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const panel = "rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm";
-
-function getGreeting(hour: number): string {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
-function sampleSummary(accounts: Account[], workspace: Workspace): AnalyticsSummary {
-  const countsByStage: Record<string, number> = {};
-  const valueByStageInr: Record<string, number> = {};
-  for (const stage of STAGES) {
-    const rows = accounts.filter((account) => account.stage === stage.code);
-    countsByStage[String(stage.code)] = rows.length;
-    valueByStageInr[String(stage.code)] = rows.reduce((sum, row) => sum + Number(row.deal_value_inr), 0);
-  }
-  const activeLeadsCount = accounts.filter((account) => STAGES[account.stage]?.includedInOpenPipeline).length;
-  const openPipelineInr = accounts.filter((account) => STAGES[account.stage]?.includedInOpenPipeline)
-    .reduce((sum, account) => sum + Number(account.deal_value_inr), 0);
-  const committedRevenueInr = accounts.filter((account) => account.stage === 8 || account.stage === 9)
-    .reduce((sum, account) => sum + Number(account.deal_value_inr), 0);
-  const wonRevenueInr = accounts.filter((account) => account.stage === 10)
-    .reduce((sum, account) => sum + Number(account.deal_value_inr), 0);
-  const wins = countsByStage["10"] ?? 0;
-  const denominator = STAGES.filter((stage) => stage.includedInWinRateDenominator)
-    .reduce((sum, stage) => sum + (countsByStage[String(stage.code)] ?? 0), 0);
-  const qualified = STAGES.filter((stage) => stage.includedInQualifiedDenominator)
-    .reduce((sum, stage) => sum + (countsByStage[String(stage.code)] ?? 0), 0);
-  return { workspace, wins, activeLeadsCount, openPipelineInr, committedRevenueInr, wonRevenueInr,
-    poolToWinRate: denominator ? wins / denominator : 0, qualifiedWinRate: qualified ? wins / qualified : 0,
-    countsByStage, valueByStageInr };
-}
-
-function CallbackCard({ account, overdue }: { account: Account; overdue: boolean }) {
-  return <article className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-background p-3">
-    <div className="min-w-0 flex-1">
-      <p className={`text-xs font-medium ${overdue ? "text-destructive" : "text-muted-foreground"}`}>
-        {overdue ? "Overdue" : "Due today"}{account.next_callback_at ? ` · ${formatDate(account.next_callback_at)}` : ""}
+function SectionHeading({
+  eyebrow,
+  title,
+  description,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="mb-5">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">
+        {eyebrow}
       </p>
-      <p className="mt-1 truncate text-sm font-semibold text-foreground">{account.name}</p>
-      <p className="truncate text-xs text-muted-foreground">{account.primary_contact_name ?? "Contact not listed"}</p>
+      <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
+        <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+          {title}
+        </h2>
+        <p className="text-xs text-slate-500">{description}</p>
+      </div>
     </div>
-    <DialButton name={account.name} phone={account.primary_phone} />
-  </article>;
+  );
+}
+
+function NotConnected({
+  icon: Icon,
+  title,
+  detail,
+}: {
+  icon: ElementType;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <div className="flex min-h-36 items-center gap-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-5">
+      <span className="rounded-xl bg-white p-3 text-slate-400 shadow-sm ring-1 ring-slate-200/70">
+        <Icon className="h-5 w-5" />
+      </span>
+      <div>
+        <p className="text-sm font-semibold text-slate-700">{title}</p>
+        <p className="mt-1 max-w-xl text-xs leading-5 text-slate-500">{detail}</p>
+      </div>
+    </div>
+  );
 }
 
 export function DashboardPage() {
-  const workspace = useCurrentWorkspace();
-  const { user } = useSignedInSession();
-  const api = useApiClient();
-  const sampleMode = isSampleMode();
-  const [period, setPeriod] = useState<CallPeriod>("Today");
-  const sample = useSampleAccounts(workspace, { enabled: sampleMode });
-  const analytics = useQuery({
-    queryKey: queryKeys.analyticsSummary(user.uid, workspace),
-    queryFn: async ({ signal }) => (await api.get<AnalyticsSummary>("/analytics/summary", { query: { workspace }, signal })).data,
-    enabled: !sampleMode
+  const analytics = useDashboardAnalytics();
+  const summary = analytics.data;
+
+  const openStages = STAGES.filter(
+    (stage) => stage.code >= 1 && stage.code <= 7,
+  );
+
+  const stageRows = openStages.map((stage) => {
+    const count =
+      summary?.countsByStage[String(stage.code)] ??
+      summary?.countsByStage[stage.key] ??
+      0;
+
+    return {
+      key: stage.key,
+      label: stage.key
+        .split("_")
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(" "),
+      count,
+    };
   });
-  const overdue = useLeadsPage(workspace, { ...NO_LEAD_FILTERS, callback: "overdue" }, 1, 3);
-  const dueToday = useLeadsPage(workspace, { ...NO_LEAD_FILTERS, callback: "today" }, 1, 3);
-  const summary = sampleMode
-    ? sample.data && sampleSummary(sample.data.accounts, workspace)
-    : analytics.data;
-  const fullName = user.fullName.trim();
-  const firstName = fullName.split(/\s+/)[0] || "there";
-  const now = new Date();
-  const localTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", hourCycle: "h23" }).format(now);
-  const callValues = callMetrics[period];
-  const pricing = PRICING_SLABS[workspace];
-  const callbacks = overdue.accounts ?? [];
-  const upcoming = dueToday.accounts ?? [];
-  const signedValue = (summary?.committedRevenueInr ?? 0) + (summary?.wonRevenueInr ?? 0);
-  const progress = 68;
-  const target = 2_250_000;
-  const left = Math.round(target * (1 - progress / 100));
-  const dateLine = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
-  const stateBars = useMemo(() => {
-    const rows = sample.data?.accounts ?? [];
-    const grouped = new Map<string, number>();
-    for (const row of rows) grouped.set(row.state_region ?? "Not set", (grouped.get(row.state_region ?? "Not set") ?? 0) + 1);
-    return [...grouped].sort((a, b) => b[1] - a[1]).slice(0, 4);
-  }, [sample.data]);
-  const summaryError = !sampleMode && analytics.error instanceof ApiError ? analytics.error.message : undefined;
-  const sampleNote = <Badge variant="amber">Sample data · TODO(api): team activity, monthly history and target</Badge>;
 
-  return <div className="space-y-5 pb-8">
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.16em] text-primary">AIVI {WORKSPACE_LABELS[workspace].productName}</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-foreground">Revenue Dashboard</h1>
-        <p className="mt-1 text-xl font-semibold text-foreground">{getGreeting(Number(localTime))}, {firstName}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{dateLine} · AIVI {WORKSPACE_LABELS[workspace].productName}</p>
-        <p className="mt-2 text-sm text-muted-foreground">{sampleMode ? `${callMetrics.Today[0]} of 225 team calls logged today` : "Team call total · TODO(api)"}. {overdue.total ?? "—"} callbacks overdue, {dueToday.total ?? "—"} due by tonight.</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">{sampleMode && sampleNote}<Button asChild variant="outline"><Link to="today"><CalendarDaysIcon className="size-4" />Open Today</Link></Button></div>
-    </header>
+  const maxStageCount = Math.max(1, ...stageRows.map((stage) => stage.count));
+  const closingStageCount = [6, 7, 8, 9].reduce((total, code) => {
+    const stage = STAGES.find((item) => item.code === code);
+    if (!stage) return total;
+    return (
+      total +
+      (summary?.countsByStage[String(code)] ??
+        summary?.countsByStage[stage.key] ??
+        0)
+    );
+  }, 0);
 
-    {summaryError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">Analytics could not load: {summaryError}</p>}
+  if (analytics.isLoading) {
+    return (
+      <main className="space-y-6 p-4 md:p-7">
+        <div className="h-36 animate-pulse rounded-3xl bg-slate-200/70" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="h-36 animate-pulse rounded-2xl bg-slate-200/70" />
+          ))}
+        </div>
+        <div className="h-72 animate-pulse rounded-2xl bg-slate-200/70" />
+      </main>
+    );
+  }
 
-    <section className="grid gap-3 sm:grid-cols-2" aria-label="Revenue summary">
-      <Card className={`${panel} flex items-center justify-between`}><div><p className="text-sm text-muted-foreground">Active Leads</p><p className="mt-1 text-2xl font-semibold tabular-nums">{summary?.activeLeadsCount ?? "—"}</p></div><span className="text-xs text-muted-foreground">{WORKSPACE_LABELS[workspace].accountNoun} pipeline</span></Card>
-      <Card className={`${panel} flex items-center justify-between`}><div><p className="text-sm text-muted-foreground">Open Pipeline</p><p className="mt-1 text-2xl font-semibold tabular-nums">{summary ? formatInr(summary.openPipelineInr) : "—"}</p></div><span className="text-xs text-muted-foreground">Before signing</span></Card>
-    </section>
+  if (analytics.isError || !summary) {
+    return (
+      <main className="p-4 md:p-7">
+        <div className="rounded-3xl border border-rose-200 bg-rose-50/80 p-6">
+          <p className="text-sm font-semibold text-rose-800">
+            Dashboard analytics could not be loaded.
+          </p>
+          <p className="mt-1 text-sm text-rose-700">
+            Check your CRM access and API connection, then refresh the page.
+          </p>
+          <button
+            type="button"
+            onClick={() => void analytics.refetch()}
+            className="mt-4 rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-800"
+          >
+            Retry
+          </button>
+        </div>
+      </main>
+    );
+  }
 
-    <section className="grid gap-4 xl:grid-cols-[1.3fr_1fr]" aria-label="Callbacks and activity">
-      <Card className={`${panel} space-y-4`}>
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold">Callbacks <span className="text-muted-foreground">{overdue.total ?? "—"}</span></h2><p className="mt-1 text-xs text-muted-foreground">Overdue follow-ups that need your attention</p></div><Button asChild size="sm" variant="outline"><Link to="today">Open Today <ArrowUpRightIcon className="size-3.5" /></Link></Button></div>
-        {overdue.error && <p role="alert" className="text-sm text-destructive">Callbacks could not load: {overdue.error}</p>}
-        <div className="grid gap-2 md:grid-cols-3">{callbacks.map((account) => <CallbackCard key={account.account_id} account={account} overdue />)}{!callbacks.length && !overdue.error && <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">{overdue.total === 0 ? "No overdue callbacks." : "Loading overdue callbacks…"}</p>}</div>
-      </Card>
+  const committedAndWon =
+    (summary.committedRevenueInr ?? 0) + (summary.wonRevenueInr ?? 0);
 
-      <Card className={`${panel} space-y-4`}>
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold">Team activity</h2><p className="mt-1 text-xs text-muted-foreground">Sample values · Team call rollup TODO(api)</p></div><label className="text-xs text-muted-foreground">Period <select aria-label="Activity period" className="ml-2 rounded-lg border border-border bg-background px-2 py-1.5 text-foreground" value={period} onChange={(event) => setPeriod(event.target.value as CallPeriod)}><option>Today</option><option>Yesterday</option><option>Last 7 Days</option><option>Last 30 days</option></select></label></div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{["Calls logged", "Connected", "Demos agreed", "Callbacks requested"].map((label, index) => <div key={label} className="rounded-xl bg-muted/60 p-3"><p className="text-xl font-semibold tabular-nums">{callValues[index]}</p><p className="mt-1 text-xs text-muted-foreground">{label}</p></div>)}</div>
-        <div className="flex flex-wrap gap-2 border-t border-border pt-3">{(["Today", "Yesterday", "Last 7 Days"] as const).map((option) => <Button key={option} size="sm" variant={period === option ? "default" : "outline"} onClick={() => setPeriod(option)}>{option}</Button>)}</div>
-      </Card>
-    </section>
+  return (
+    <main className="relative space-y-8 overflow-hidden p-4 md:p-7">
+      <div className="pointer-events-none absolute -right-28 -top-32 h-80 w-80 rounded-full bg-indigo-300/20 blur-3xl" />
+      <div className="pointer-events-none absolute -left-24 top-72 h-72 w-72 rounded-full bg-sky-300/15 blur-3xl" />
 
-    <section className="grid gap-4 lg:grid-cols-2" aria-label="Revenue and target">
-      <Card className={`${panel} overflow-hidden bg-gradient-to-br from-primary/10 via-card to-card`}>
-        <div className="flex items-start justify-between gap-4"><div><p className="text-sm font-medium">Signed &amp; pilot value</p><p className="mt-1 text-xs text-muted-foreground">Sample history · +12% vs previous month <span className="ml-1">({formatInr(signedValue)})</span></p></div><Badge variant="amber">{sampleMode ? "Sample history" : "History TODO(api)"}</Badge></div>
-        <p className="mt-5 text-4xl font-semibold tracking-tight tabular-nums">{summary ? formatInr(signedValue) : "—"}</p>
-        <div className="mt-5 flex h-24 items-end gap-2" aria-label="Monthly signed and pilot value sample history">{monthlyBars.map((value, index) => <div key={months[index]} className="flex h-full flex-1 flex-col justify-end gap-1"><div className="rounded-t-md bg-primary/60" style={{ height: `${value}%` }} title={`${months[index]} sample value`} /><span className="text-center text-[10px] text-muted-foreground">{months[index]}</span></div>)}</div>
-      </Card>
-      <Card className={`${panel} space-y-4`}>
-        <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Monthly target</h2><p className="mt-1 text-xs text-muted-foreground">Sample target · TODO(api)</p></div><span className="text-2xl font-semibold tabular-nums">{progress}%</span></div>
-        <div role="progressbar" aria-label="Monthly target progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="flex h-3 gap-1 overflow-hidden rounded-full bg-muted">{Array.from({ length: 10 }, (_, index) => <span key={index} className={index < 7 ? "flex-1 rounded-sm bg-primary" : "flex-1 rounded-sm bg-muted-foreground/15"} />)}</div>
-        <p className="text-sm font-medium tabular-nums">{formatInr(left)} left of {formatInr(target)}</p>
-        <p className="text-sm font-medium text-destructive">Behind pace · sample projection</p>
-        <p className="text-xs text-muted-foreground">Workspace plan price references: {pricing.map((item) => item.label).join(" · ")}</p>
-      </Card>
-    </section>
+      <section className="relative overflow-hidden rounded-3xl border border-white/80 bg-gradient-to-br from-white/95 via-white/80 to-blue-50/80 p-6 shadow-sm shadow-slate-900/5 backdrop-blur-2xl md:p-8">
+        <div className="absolute -right-8 -top-16 h-56 w-56 rounded-full border-[30px] border-blue-100/50" />
+        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white/80 px-3 py-1 text-xs font-semibold text-blue-700 shadow-sm">
+              <Sparkles className="h-3.5 w-3.5" />
+              Revenue OS / Overview
+            </div>
+            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-slate-950 md:text-4xl">
+              Revenue at a glance.
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
+              Your live workspace snapshot, built from the CRM analytics feed.
+              Track pipeline movement, committed value and conversion health.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 self-start rounded-xl border border-white bg-white/80 px-3 py-2 text-xs font-medium text-slate-600 shadow-sm lg:self-auto">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.12)]" />
+            Live analytics
+          </div>
+        </div>
+      </section>
 
-    <section className="grid gap-4 lg:grid-cols-2">
-      <Card className={`${panel} space-y-3`}><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Next up</h2><Button asChild size="sm" variant="outline"><Link to="today">View today</Link></Button></div><p className="text-xs text-muted-foreground">Callbacks scheduled for today</p>{upcoming.slice(0, 3).map((account) => <CallbackCard key={account.account_id} account={account} overdue={false} />)}{!upcoming.length && <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">{dueToday.total === 0 ? "Nothing scheduled for today." : "Loading today’s callbacks…"}</p>}</Card>
-      {workspace === "campus" && <Card className={`${panel} space-y-3`}><div><h2 className="text-lg font-semibold">Leads by State</h2><p className="text-xs text-muted-foreground">Sample distribution · TODO(api)</p></div><div className="space-y-3">{stateBars.map(([name, count]) => <div key={name} className="grid grid-cols-[8rem_1fr_2rem] items-center gap-3 text-xs"><span className="truncate">{name}</span><div className="h-2 rounded-full bg-muted"><div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.max(8, count * 8)}%` }} /></div><span className="text-right tabular-nums">{count}</span></div>)}{!stateBars.length && <p className="text-sm text-muted-foreground">State distribution is unavailable.</p>}</div></Card>}
-    </section>
-    <p className="sr-only">Data uses {STAGES.length} workspace stages and {pricing.length} workspace pricing plans. {summary?.activeLeadsCount ?? "Loading"} active leads.</p>
-  </div>;
+      <section className="relative">
+        <SectionHeading
+          eyebrow="Performance snapshot"
+          title="Your revenue pulse"
+          description="Current values from the analytics API"
+        />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard
+            label="Signed & pilot value"
+            value={currency(committedAndWon)}
+            caption="Committed revenue + won revenue"
+            icon={TrendingUp}
+            accent="blue"
+          />
+          <MetricCard
+            label="Open pipeline"
+            value={currency(summary.openPipelineInr)}
+            caption={`${number(summary.activeLeadsCount)} active leads`}
+            icon={Layers3}
+            accent="violet"
+          />
+          <MetricCard
+            label="Total wins"
+            value={number(summary.wins)}
+            caption="Closed-won accounts"
+            icon={CheckCircle2}
+            accent="cyan"
+          />
+          <MetricCard
+            label="Pool-to-win rate"
+            value={percentage(summary.poolToWinRate)}
+            caption={`Qualified win rate: ${percentage(summary.qualifiedWinRate)}`}
+            icon={Target}
+            accent="rose"
+          />
+        </div>
+      </section>
+
+      <section className="relative grid gap-6 xl:grid-cols-[1.45fr_1fr]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+          <SectionHeading
+            eyebrow="Pipeline movement"
+            title="Open leads by stage"
+            description="Live lead counts · stages 1–7"
+          />
+          <div className="space-y-5">
+            {stageRows.map((stage, index) => {
+              const width = (stage.count / maxStageCount) * 100;
+              const fills = [
+                "from-sky-400 to-blue-500",
+                "from-blue-400 to-indigo-500",
+                "from-indigo-400 to-violet-500",
+                "from-violet-400 to-purple-500",
+                "from-purple-400 to-fuchsia-500",
+                "from-fuchsia-400 to-pink-500",
+                "from-pink-400 to-rose-500",
+              ];
+
+              return (
+                <div key={stage.key} className="group">
+                  <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                    <span className="font-medium text-slate-700">{stage.label}</span>
+                    <span className="font-semibold tabular-nums text-slate-900">
+                      {number(stage.count)}
+                    </span>
+                  </div>
+                  <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-r ${fills[index % fills.length]} transition-all duration-700 ease-out group-hover:brightness-110`}
+                      style={{ width: `${width}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-5 border-t border-slate-100 pt-4 text-xs text-slate-500">
+            Stage distribution is based on the counts returned by the CRM. Signed,
+            pilot and final-stage records are tracked separately.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+          <SectionHeading
+            eyebrow="Conversion quality"
+            title="Pipeline health"
+            description="Derived from live summary"
+          />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between rounded-xl bg-blue-50/70 p-4">
+              <div className="flex items-center gap-3">
+                <span className="rounded-lg bg-white p-2 text-blue-600 shadow-sm">
+                  <ShieldCheck className="h-4 w-4" />
+                </span>
+                <span className="text-sm font-medium text-slate-700">Closing-stage leads</span>
+              </div>
+              <span className="text-lg font-semibold tabular-nums text-slate-900">
+                {number(closingStageCount)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl bg-violet-50/70 p-4">
+              <div className="flex items-center gap-3">
+                <span className="rounded-lg bg-white p-2 text-violet-600 shadow-sm">
+                  <Target className="h-4 w-4" />
+                </span>
+                <span className="text-sm font-medium text-slate-700">Qualified win rate</span>
+              </div>
+              <span className="text-lg font-semibold tabular-nums text-slate-900">
+                {percentage(summary.qualifiedWinRate)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl bg-cyan-50/70 p-4">
+              <div className="flex items-center gap-3">
+                <span className="rounded-lg bg-white p-2 text-cyan-600 shadow-sm">
+                  <Activity className="h-4 w-4" />
+                </span>
+                <span className="text-sm font-medium text-slate-700">Active leads</span>
+              </div>
+              <span className="text-lg font-semibold tabular-nums text-slate-900">
+                {number(summary.activeLeadsCount)}
+              </span>
+            </div>
+          </div>
+          <p className="mt-4 text-xs leading-5 text-slate-500">
+            Verified-contact and callback-compliance metrics are not included in
+            the current analytics response.
+          </p>
+        </div>
+      </section>
+
+      <section className="relative grid gap-6 xl:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+          <SectionHeading
+            eyebrow="Revenue trends"
+            title="Monthly signed & pilot value"
+            description="Historical monthly endpoint required"
+          />
+          <NotConnected
+            icon={BarChart3}
+            title="Monthly revenue history is not connected yet"
+            detail="The current analytics summary provides totals, not month-by-month values. This chart will use the historical API once that endpoint is available."
+          />
+        </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+          <SectionHeading
+            eyebrow="Execution"
+            title="Team activity"
+            description="Calls and demos"
+          />
+          <NotConnected
+            icon={Users}
+            title="Team activity feed is not connected yet"
+            detail="Call totals, connection rate and demos agreed need the workspace-level call analytics endpoint. No sample figures are being shown as live data."
+          />
+        </div>
+      </section>
+
+      <section className="relative grid gap-6 xl:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+          <SectionHeading
+            eyebrow="Latest engagement"
+            title="Recent calls"
+            description="Call activity feed"
+          />
+          <NotConnected
+            icon={PhoneCall}
+            title="Recent calls are not available from this API"
+            detail="Connect the workspace call-activity feed to show recent conversations, outcomes and follow-up actions here."
+          />
+        </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur-xl md:p-6">
+          <SectionHeading
+            eyebrow="Upcoming work"
+            title="Callbacks & next up"
+            description="Callback schedule"
+          />
+          <NotConnected
+            icon={CalendarClock}
+            title="Callback schedule needs the leads callback feed"
+            detail="The analytics summary does not include callback dates or account-level reminders. This panel will be wired to the leads endpoint rather than populated with invented reminders."
+          />
+        </div>
+      </section>
+
+      <section className="relative rounded-2xl border border-slate-200/80 bg-gradient-to-r from-slate-50/90 to-white/90 p-5 shadow-sm backdrop-blur-xl md:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+              More insights
+            </p>
+            <h2 className="mt-1 text-base font-semibold text-slate-900">
+              Additional reporting modules
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Plan mix, state distribution, monthly targets and stalled-lead reporting
+              require dedicated analytics fields.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600">
+              <Clock3 className="mr-1 inline h-3.5 w-3.5" />
+              Callback ageing
+            </span>
+            <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600">
+              <ArrowUpRight className="mr-1 inline h-3.5 w-3.5" />
+              Plan & state mix
+            </span>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
 }
+export default DashboardPage;
